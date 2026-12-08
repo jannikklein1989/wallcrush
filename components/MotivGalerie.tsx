@@ -1,0 +1,101 @@
+'use client';
+/**
+ * Wisch-Galerie im Hauptbild der Motivansicht (erster Vorschlag):
+ * 1) Motiv pur  2) mit Rahmen (Farbe wählbar, geteilt mit AR)  3) im Raum (echte Größe, Platzhalter-Raum)
+ * Das erste Bild ist zugleich Ziel des Öffnen-Übergangs (ref).
+ */
+import { forwardRef, useEffect, useRef, useState } from 'react';
+import { RAHMEN, type RahmenId } from '@/lib/ar-modell';
+import { BILD_KANTE_CM, RAEUME } from '@/lib/raeume';
+import type { Motiv } from '@/lib/typen';
+
+const bildGross = (m: Motiv) => `/motive/gross/${m.id}.webp`;
+const bildKlein = (m: Motiv) => `/motive/klein/${m.id}.webp`;
+const FARBEN = RAHMEN.filter((r) => r.id !== 'ohne');
+const NAMEN = ['Motiv', 'Mit Rahmen', 'Im Raum'];
+
+function Gerahmt({ m, rahmen, klasse = '' }: { m: Motiv; rahmen: RahmenId; klasse?: string }) {
+  return (
+    <span className={`gerahmt rahmen-${rahmen} ${klasse}`} style={{ ['--rf' as string]: RAHMEN.find((r) => r.id === rahmen)?.farbe, ['--r' as string]: m.w / m.h }}>
+      <img src={bildGross(m)} alt="" loading="lazy" />
+    </span>
+  );
+}
+
+const MotivGalerie = forwardRef<HTMLImageElement, { motiv: Motiv; bildVersteckt?: boolean }>(function MotivGalerie({ motiv: m, bildVersteckt }, bildRef) {
+  const [index, setIndex] = useState(0);
+  const [rahmen, setRahmen] = useState<RahmenId>('schwarz');
+  const leiste = useRef<HTMLDivElement>(null);
+  const r = m.w / m.h;
+  const raum = RAEUME[0];
+
+  useEffect(() => {
+    const g = localStorage.getItem('wc-rahmen');
+    if (g && g !== 'ohne' && RAHMEN.some((x) => x.id === g)) setRahmen(g as RahmenId);
+  }, []);
+  // Neues Motiv: zurück auf Bild 1
+  useEffect(() => { leiste.current?.scrollTo({ left: 0 }); setIndex(0); }, [m.id]);
+
+  const waehle = (id: RahmenId) => { setRahmen(id); try { localStorage.setItem('wc-rahmen', id); } catch {} };
+  const geheZu = (i: number) => {
+    const el = leiste.current;
+    if (el) el.scrollTo({ left: i * el.clientWidth, behavior: 'smooth' });
+  };
+  const onScroll = () => {
+    const el = leiste.current;
+    if (el) setIndex(Math.round(el.scrollLeft / el.clientWidth));
+  };
+
+  // Größe im Raum: lange Kante BILD_KANTE_CM, umgerechnet auf Bühnenbreite
+  const wCm = r >= 1 ? BILD_KANTE_CM : BILD_KANTE_CM * r;
+  const raumBreite = (wCm / raum.wandBreiteCm) * 100;
+
+  return (
+    <div className="galerie" style={{ ['--r' as string]: r }}>
+      <div className="galerie-leiste" ref={leiste} onScroll={onScroll} aria-roledescription="Karussell" aria-label="Ansichten des Motivs">
+        <div className="galerie-folie" aria-label="Motiv">
+          <img
+            ref={bildRef}
+            className={`detail-bild${bildVersteckt ? ' versteckt' : ''}`}
+            src={bildGross(m)}
+            width={m.w}
+            height={m.h}
+            alt={m.alt}
+            style={{ backgroundImage: `url(${bildKlein(m)})` }}
+          />
+        </div>
+        <div className="galerie-folie folie-rahmen" aria-label={`Mit Rahmen, ${RAHMEN.find((x) => x.id === rahmen)?.name}`}>
+          <Gerahmt m={m} rahmen={rahmen} />
+        </div>
+        <div className="galerie-folie folie-raum" aria-label="Im Raum, Beispiel">
+          <div className="raum-buehne">
+            <div className="raum-moebel" aria-hidden="true"><span className="vase" /><span className="buecher" /></div>
+            <div className="raum-bild" style={{ left: `${raum.mitteX}%`, bottom: `${100 - raum.unterkanteY}%`, width: `${raumBreite}%` }}>
+              <Gerahmt m={m} rahmen={rahmen} klasse="im-raum" />
+            </div>
+          </div>
+          <span className="raum-mass">{Math.round(wCm)} × {Math.round(r >= 1 ? BILD_KANTE_CM / r : BILD_KANTE_CM)} cm · Platzhalter-Raum</span>
+        </div>
+      </div>
+
+      <div className="galerie-steuerung">
+        <div className="galerie-tabs" role="tablist">
+          {NAMEN.map((n, i) => (
+            <button key={n} role="tab" aria-selected={index === i} onClick={() => geheZu(i)}>{n}</button>
+          ))}
+        </div>
+        {index > 0 && (
+          <div className="rahmen-wahl" aria-label="Rahmenfarbe">
+            {FARBEN.map((f) => (
+              <button key={f.id} aria-label={`Rahmen ${f.name}`} aria-pressed={rahmen === f.id} onClick={() => waehle(f.id)}>
+                <span className={`rahmen-muster rahmen-${f.id}`} style={{ background: f.farbe }} />
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+});
+
+export default MotivGalerie;

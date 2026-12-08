@@ -154,20 +154,47 @@ button { font: inherit; color: inherit; }
 .flieger img { width: 100%; height: 100%; display: block; }
 
 .detail { background: var(--papier); min-height: 100vh; min-height: 100dvh; }
-.detail-kopf {
-  position: sticky; top: 0; z-index: 5; display: grid; grid-template-columns: var(--ziel) 1fr var(--ziel); align-items: center;
-  padding: 8px 10px; background: color-mix(in srgb, var(--papier) 88%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
-}
-.detail-kopf .url { text-align: center; font-size: 13px; line-height: 18px; color: var(--tinte-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.detail-kopf { position: sticky; top: 0; z-index: 5; height: 0; }
+.detail-kopf .icon-knopf { position: absolute; top: 10px; left: 10px; background: color-mix(in srgb, var(--papier) 86%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); box-shadow: 0 2px 10px rgba(0,0,0,.14); }
 .icon-knopf {
   width: var(--ziel); height: var(--ziel); border-radius: 999px; border: 1px solid var(--linie-stark); background: transparent;
   display: grid; place-items: center; cursor: pointer; text-decoration: none; flex: none;
 }
 .icon-knopf.ohne-rand { border-color: transparent; }
 .icon-knopf[aria-pressed='true'] { border-color: var(--gemerkt); color: var(--gemerkt); }
-.detail-raster { padding: 8px 18px 48px; max-width: 1280px; margin: 0 auto; }
+.detail-raster { padding: 10px 18px 48px; max-width: 1280px; margin: 0 auto; }
 .detail-bild-wrap { display: flex; justify-content: center; }
-.detail-bild { display: block; width: min(100%, calc(50vh * var(--r))); width: min(100%, calc(50dvh * var(--r))); height: auto; aspect-ratio: var(--r); border-radius: 2px; box-shadow: var(--schatten-gehoben); background: var(--wand) center / cover no-repeat; }
+.detail-bild { display: block; width: 100%; height: auto; aspect-ratio: var(--r); border-radius: 2px; box-shadow: var(--schatten-karte); background: var(--wand) center / cover no-repeat; }
+/* Wisch-Galerie (erster Vorschlag) */
+.galerie { --gh: 62dvh; width: min(100%, calc(var(--gh) * var(--r))); margin: 0 auto; }
+.galerie-leiste { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; aspect-ratio: var(--r); border-radius: 2px; overscroll-behavior-x: contain; }
+.galerie-leiste::-webkit-scrollbar { display: none; }
+.galerie-folie { flex: 0 0 100%; scroll-snap-align: center; scroll-snap-stop: always; position: relative; display: grid; place-items: center; overflow: hidden; }
+.folie-rahmen { background: #ebe7e0; }
+.gerahmt { display: block; position: relative; aspect-ratio: var(--r); padding: 3.2%; background: var(--rf); box-shadow: 0 1px 1px rgba(0,0,0,.18), 0 10px 24px -8px rgba(0,0,0,.35), inset 0 0 0 1px rgba(0,0,0,.12); box-sizing: content-box; }
+.gerahmt img { display: block; width: 100%; height: 100%; object-fit: cover; box-shadow: inset 0 0 0 1px rgba(0,0,0,.2); }
+.gerahmt::after { content: ''; position: absolute; inset: 3.2%; box-shadow: inset 0 2px 5px rgba(0,0,0,.35); pointer-events: none; }
+.folie-rahmen .gerahmt { width: 72%; }
+.gerahmt.rahmen-eiche { background: repeating-linear-gradient(90deg, rgba(60,35,15,.18) 0 1px, transparent 1px 5px), #9a6b42; }
+.folie-raum { place-items: stretch; background: linear-gradient(to bottom, #ece6dc 0 78%, #b48a62 78% 100%); }
+.folie-raum::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, rgba(255,248,235,.22), rgba(0,0,0,.10)); pointer-events: none; }
+.raum-buehne { position: relative; height: 100%; aspect-ratio: 4 / 5; margin: 0 auto; max-width: none; justify-self: center; }
+.raum-moebel { position: absolute; left: 18%; right: 18%; bottom: 22%; height: 14%; background: linear-gradient(#c9a77c, #b38f64); border-radius: 2px; box-shadow: 0 8px 14px -6px rgba(0,0,0,.35); }
+.raum-moebel::before, .raum-moebel::after { content: ''; position: absolute; bottom: -9%; width: 3%; height: 10%; background: #6b4a2c; }
+.raum-moebel::before { left: 6%; } .raum-moebel::after { right: 6%; }
+.raum-moebel .vase { position: absolute; bottom: 100%; left: 12%; width: 9%; height: 70%; border-radius: 40% 40% 20% 20%; background: #e9e2d4; box-shadow: inset -4px 0 6px rgba(0,0,0,.12); }
+.raum-moebel .buecher { position: absolute; bottom: 100%; right: 14%; width: 20%; height: 18%; background: linear-gradient(#3f5a4a 0 33%, #d9b44a 33% 66%, #a24b3a 66%); }
+.raum-bild { position: absolute; transform: translateX(-50%); }
+.raum-bild .gerahmt { width: calc(100% - 6.4%); padding: 3.2%; box-shadow: 0 2px 3px rgba(0,0,0,.2), 0 14px 22px -10px rgba(0,0,0,.4); }
+.raum-mass { position: absolute; z-index: 1; left: 10px; bottom: 8px; font: 500 11px/16px var(--mono); color: rgba(255,255,255,.92); text-shadow: 0 1px 2px rgba(0,0,0,.35); }
+.galerie-steuerung { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; min-height: 32px; flex-wrap: wrap; }
+.galerie-tabs { display: flex; gap: 4px; }
+.galerie-tabs button { border: 0; background: none; padding: 6px 8px; border-radius: 999px; font: 500 12px/16px var(--mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--tinte-2); cursor: pointer; }
+.galerie-tabs button[aria-selected='true'] { background: var(--tinte); color: var(--auf-tinte); }
+.rahmen-wahl { display: flex; gap: 6px; }
+.rahmen-wahl button { width: 30px; height: 30px; border-radius: 999px; border: 2px solid transparent; background: none; display: grid; place-items: center; cursor: pointer; padding: 0; }
+.rahmen-wahl button[aria-pressed='true'] { border-color: var(--tinte); }
+.rahmen-wahl .rahmen-muster { width: 20px; height: 20px; border-radius: 999px; }
 .detail-bild.versteckt { visibility: hidden; }
 .detail-text { margin-top: 24px; }
 .detail-titel { font-family: var(--sans); font-weight: 800; font-size: 34px; line-height: 36px; margin: 0; letter-spacing: -0.02em; font-variation-settings: 'opsz' 96; }
@@ -190,8 +217,9 @@ button { font: inherit; color: inherit; }
 .wechsel.blass { opacity: 0; }
 @media (min-width: 640px) {
   .detail-raster { display: grid; grid-template-columns: 1.35fr 1fr; gap: 32px; padding: 16px 32px 48px; align-items: start; }
-  .detail-bild-wrap { position: sticky; top: 76px; }
-  .detail-bild { width: min(100%, calc((100vh - 130px) * var(--r))); width: min(100%, calc((100dvh - 130px) * var(--r))); }
+  .detail-bild-wrap { position: sticky; top: 16px; }
+  .galerie { --gh: calc(100dvh - 90px); }
+  .detail-kopf .icon-knopf { top: 16px; left: 16px; }
   .detail-text { margin-top: 0; }
   .detail-titel { font-size: 44px; line-height: 46px; }
   .aehnlich-raster { columns: 3; }
@@ -329,7 +357,7 @@ body, .wand-viewport, .karte, .zone { transition: background-color 600ms ease, b
 .qr-uebergabe .meta { margin-top: 4px; }
 
 /* ---------- Typo-Runde 8.12.: Bricolage + Plex-Mono-Etiketten, Buttons in Versalien ---------- */
-.etikett, .anzeige, .mk-name, .stil-chip span, .ar-label, .detail-kopf .url, .trust-platzhalter {
+.etikett, .anzeige, .mk-name, .stil-chip span, .ar-label, .trust-platzhalter {
   font-family: var(--mono); font-size: 12px; line-height: 16px; letter-spacing: 0.04em;
 }
 .etikett, .anzeige, .stil-chip span, .mk-name { text-transform: uppercase; letter-spacing: 0.08em; }

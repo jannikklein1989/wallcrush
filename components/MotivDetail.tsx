@@ -5,6 +5,7 @@ import { MOTIVE } from '@/lib/daten';
 import ArSheet from './ArSheet';
 import TrustIcons from './TrustIcons';
 import BesuchSpruch from './BesuchSpruch';
+import MotivGalerie from './MotivGalerie';
 import { abPreis, formatPreis, formatStand, PREIS_STAND, PREISE_PLATZHALTER } from '@/lib/angebote';
 import { aehnliche, stilName } from '@/lib/daten';
 import type { Motiv } from '@/lib/typen';
@@ -76,21 +77,11 @@ const MotivDetail = forwardRef<HTMLImageElement, Props>(function MotivDetail(
             <Zurueck />
           </Link>
         )}
-        <span className="url">wallcrush.de/motiv/{m.slug}</span>
-        <span />
       </header>
 
       <div className={`detail-raster wechsel${blass ? ' blass' : ''}`}>
         <div className="detail-bild-wrap">
-          <img
-            ref={bildRef}
-            className={`detail-bild${bildVersteckt ? ' versteckt' : ''}`}
-            src={bildGross(m)}
-            width={m.w}
-            height={m.h}
-            alt={m.alt}
-            style={{ ['--r' as string]: m.w / m.h, backgroundImage: `url(${bildKlein(m)})` }}
-          />
+          <MotivGalerie ref={bildRef} motiv={m} bildVersteckt={bildVersteckt} />
         </div>
 
         <div className="detail-text">
