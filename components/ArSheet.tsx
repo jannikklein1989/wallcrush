@@ -164,7 +164,7 @@ export default function ArSheet({ onSchliessen, einzelbilder, wandset, startModu
 
         <button
           className="haendler ar-start"
-          disabled={laedt || inApp}
+          disabled={laedt || inApp || arMoeglich === false}
           onClick={() => mvRef.current?.activateAR?.()}
         >
           An meiner Wand ansehen
