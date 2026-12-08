@@ -23,6 +23,22 @@ npm run build      # statischer Export nach out/ (läuft auf jedem Webspace, z. 
 | `app/` | Routen: `/`, `/stil/<slug>/`, `/motiv/<slug>/`, `/impressum/`, `/datenschutz/` |
 | `public/motive/` | Bilder: `klein/` 420px für die Wand, `gross/` 1100px für die Motivansicht |
 
+## Erste Vorschläge (Runde 2, 8.12.2026)
+
+| Feature | Wo |
+| --- | --- |
+| Wandset aus bis zu 5 Favoriten, 4 Anordnungen zum Wischen | `/wandset/`, `lib/wandset.ts`, `components/WandsetAnsicht.tsx` |
+| Trust-Icons pro Partner (Demo-Werte, markiert) | `lib/partner.ts`, `components/TrustIcons.tsx` |
+| AR in echter Größe (Einzelbild / Wandset), Hinweis in Instagram/TikTok | `components/ArSheet.tsx`, `lib/glb.ts` (GLB wird im Browser gebaut) |
+| Stilwelt-Zonen mit Wandton + Namen, Mini-Karte beim Ziehen | `lib/wand.ts` (`ZONEN`), `components/Wand.tsx` |
+| Hinweis „Wandset bauen / AR“ ab 10 Favoriten oder nach 60 s (ab 2 Favoriten), einmal pro Sitzung | `components/Wand.tsx` |
+| Ähnliches wandert heran: nach dem Merken rücken bis zu 4 ähnliche Motive (gleiches Format) neben die Karte | `components/Wand.tsx` (`lasseHeranwandern`) |
+| Licht im Raum: Schalter Tag/Abend (Wandton, Schatten, Lichtschein), gespeichert in localStorage | `app/layout.tsx`, `app/globals.css` |
+
+Abweichung vom Designsystem: Logo auf dem Handy 22px statt 28px hoch, damit Licht-Schalter und Merkliste daneben passen.
+
+AR ist nur in der 3D-Vorschau getestet, nicht auf einem echten iPhone/Android.
+
 ## Bewusst nicht drin
 
 Keine Suche, keine Filter, keine Preise, kein KI-Generator / Warteliste. AR („An meiner Wand ansehen“) ist nur als Platz in der Motivansicht vorgemerkt (`.ar-platz`). Händler-Links sind Demo-Links.
