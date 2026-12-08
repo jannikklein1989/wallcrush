@@ -93,7 +93,7 @@ const MotivDetail = forwardRef<HTMLImageElement, Props>(function MotivDetail(
 
         <div className="detail-text">
           <h1 className="detail-titel">{m.titel}</h1>
-          <p className="meta">
+          <p className="meta etikett">
             {stilName(m.stil)} · {m.format} · Beispielmotiv
           </p>
 
@@ -121,7 +121,7 @@ const MotivDetail = forwardRef<HTMLImageElement, Props>(function MotivDetail(
               <Teilen />
             </button>
           </div>
-          <p className="anzeige">Anzeige · Demo-Link, noch kein echtes Angebot</p>
+          <p className="anzeige">Anzeige · Demo-Link</p>
           <TrustIcons motiv={m} />
           <button className="knopf-sekundaer" onClick={() => setAr(true)}><AR size={20} /> An meiner Wand ansehen</button>
           {ar && <ArSheet onSchliessen={() => setAr(false)} einzelbilder={[m, ...favoriten]} startModus="einzeln" startKante={startKante} />}

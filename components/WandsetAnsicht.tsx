@@ -114,7 +114,7 @@ export default function WandsetAnsicht() {
                   <Link href={`/motiv/${m.slug}/`}><img src={bildKlein(m)} alt="" width={m.w} height={m.h} /></Link>
                   <div>
                     <h3>{m.titel}</h3>
-                    <p className="meta" style={{ margin: 0 }}>{stilName(m.stil)} · {m.format}</p>
+                    <p className="meta etikett" style={{ margin: 0 }}>{stilName(m.stil)} · {m.format}</p>
                     <a className="haendler" href="#demo-haendler" rel="sponsored noopener" onClick={(e) => { e.preventDefault(); zeigeToast('Demo-Link: Hier geht es später zum Händler.', 3000); }}>
                       Zum Händler <Extern size={16} />
                     </a>

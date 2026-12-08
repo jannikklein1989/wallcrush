@@ -1,10 +1,12 @@
 import type { Metadata, Viewport } from 'next';
-import { Inter, Instrument_Serif } from 'next/font/google';
+import { Bricolage_Grotesque, IBM_Plex_Mono } from 'next/font/google';
 import { SITE_URL } from '@/lib/daten';
 import './globals.css';
 
-const inter = Inter({ subsets: ['latin'], variable: '--font-inter', display: 'swap' });
-const serif = Instrument_Serif({ subsets: ['latin'], weight: '400', variable: '--font-serif', display: 'swap' });
+// Hauptschrift (Text, Titel, Buttons) mit optischen Größen
+const sans = Bricolage_Grotesque({ subsets: ['latin'], variable: '--font-sans', display: 'swap', axes: ['opsz', 'wdth'] });
+// Akzent nur für kurze Galerie-Etiketten (Stilwelt, ANZEIGE, Größen, Trust-Zeilen)
+const mono = IBM_Plex_Mono({ subsets: ['latin'], weight: ['400', '500'], variable: '--font-mono', display: 'swap' });
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -32,7 +34,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="de" className={`${inter.variable} ${serif.variable}`} suppressHydrationWarning>
+    <html lang="de" className={`${sans.variable} ${mono.variable}`} suppressHydrationWarning>
       <head>
         {/* Licht im Raum: gewählten Modus vor dem ersten Zeichnen setzen (kein Flackern) */}
         <script dangerouslySetInnerHTML={{ __html: "try{var l=localStorage.getItem('wc-licht');if(l)document.documentElement.dataset.licht=l}catch(e){}" }} />

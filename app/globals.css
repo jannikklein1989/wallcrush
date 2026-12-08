@@ -1,7 +1,11 @@
 /* Wallcrush Designsystem v0.1 – Tokens aus DESIGN.md */
 :root {
   --wand: #e9e5de;
-  --papier: #f4f1ec;
+  --papier: #ffffff; /* seit 8.12.: Motivansicht, Wandset, Merkliste auf Weiß */
+  --aktion: #d9126f; /* Pink für ZUM HÄNDLER, 4,9:1 mit Weiß */
+  --auf-aktion: #ffffff;
+  --sans: var(--font-sans), 'Bricolage Grotesque', system-ui, -apple-system, sans-serif;
+  --mono: var(--font-mono), 'IBM Plex Mono', ui-monospace, monospace;
   --papier-weiss: #fbfaf7;
   --tinte: #161514;
   --tinte-2: #5c5852;
@@ -68,7 +72,7 @@ html, body { margin: 0; padding: 0; }
 body {
   background: var(--wand);
   color: var(--tinte);
-  font-family: var(--font-inter), Inter, system-ui, -apple-system, sans-serif;
+  font-family: var(--sans);
   font-size: 16px;
   line-height: 24px;
   -webkit-font-smoothing: antialiased;
@@ -166,7 +170,7 @@ button { font: inherit; color: inherit; }
 .detail-bild { display: block; width: min(100%, calc(50vh * var(--r))); width: min(100%, calc(50dvh * var(--r))); height: auto; aspect-ratio: var(--r); border-radius: 2px; box-shadow: var(--schatten-gehoben); background: var(--wand) center / cover no-repeat; }
 .detail-bild.versteckt { visibility: hidden; }
 .detail-text { margin-top: 24px; }
-.detail-titel { font-family: var(--font-serif), 'Instrument Serif', Georgia, serif; font-weight: 400; font-size: 34px; line-height: 36px; margin: 0; letter-spacing: 0; }
+.detail-titel { font-family: var(--sans); font-weight: 800; font-size: 34px; line-height: 36px; margin: 0; letter-spacing: -0.02em; font-variation-settings: 'opsz' 96; }
 .meta { font-size: 13px; line-height: 18px; color: var(--tinte-2); margin: 6px 0 0; }
 .aktionen { display: flex; gap: 8px; margin-top: 20px; align-items: center; }
 .haendler {
@@ -212,7 +216,7 @@ button { font: inherit; color: inherit; }
 /* Textseiten */
 .textseite { background: var(--papier); min-height: 100vh; }
 .textseite main { max-width: 680px; margin: 0 auto; padding: 24px 18px 64px; }
-.textseite h1 { font-family: var(--font-serif), 'Instrument Serif', Georgia, serif; font-weight: 400; font-size: 44px; line-height: 46px; margin: 24px 0 16px; }
+.textseite h1 { font-family: var(--sans); font-weight: 800; font-size: 44px; line-height: 46px; margin: 24px 0 16px; letter-spacing: -0.02em; font-variation-settings: 'opsz' 96; }
 .textseite h2 { font-size: 17px; line-height: 24px; font-weight: 600; margin: 28px 0 6px; }
 .textseite p, .textseite li { color: var(--tinte); }
 .platzhalter { background: #fff3a8; color: #161514; padding: 0 4px; border-radius: 3px; }
@@ -282,9 +286,9 @@ html:has(.wand-viewport), html:has(.wand-viewport) body { overflow: hidden; heig
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
           mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); }
 .zone-name { position: absolute; transform: translateX(-50%); z-index: 2; pointer-events: none; white-space: nowrap;
-  font-family: var(--font-serif), 'Instrument Serif', Georgia, serif; font-size: 20px; line-height: 24px; color: var(--tinte);
+  font-family: var(--mono); font-size: 12px; line-height: 16px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.08em; color: var(--tinte);
   padding: 6px 14px; border-radius: 999px; background: var(--wand-glas); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
-@media (min-width: 640px) { .zone-name { font-size: 26px; line-height: 30px; padding: 8px 18px; } }
+@media (min-width: 640px) { .zone-name { font-size: 13px; line-height: 18px; padding: 8px 16px; } }
 
 /* Mini-Karte: leuchtet beim Ziehen kurz auf */
 .minikarte { position: fixed; right: 12px; top: 64px; z-index: 10; width: 96px; padding: 6px; border-radius: 12px;
@@ -322,3 +326,20 @@ body, .wand-viewport, .karte, .zone { transition: background-color 600ms ease, b
 .qr-uebergabe { margin-top: 18px; display: grid; grid-template-columns: auto 1fr; gap: 16px; align-items: center; padding: 14px; border-radius: 16px; background: var(--wand); }
 .qr-uebergabe strong { font-size: 16px; line-height: 22px; }
 .qr-uebergabe .meta { margin-top: 4px; }
+
+/* ---------- Typo-Runde 8.12.: Bricolage + Plex-Mono-Etiketten, Buttons in Versalien ---------- */
+.etikett, .anzeige, .trust li, .mk-name, .stil-chip span, .ar-label, .detail-kopf .url, .trust-platzhalter {
+  font-family: var(--mono); font-size: 12px; line-height: 16px; letter-spacing: 0.04em;
+}
+.etikett, .anzeige, .stil-chip span, .mk-name { text-transform: uppercase; letter-spacing: 0.08em; }
+.mk-name { font-size: 10px; }
+.knopf, .haendler, .knopf-sekundaer, .zum-start, .angebot a, .angebot button, .segment button, .chips button, .pille {
+  text-transform: uppercase; letter-spacing: 0.06em; font-weight: 700;
+}
+.pille { font-size: 13px; }
+.haendler { background: var(--aktion); color: var(--auf-aktion); font-size: 17px; font-weight: 800; border-radius: 999px; }
+.haendler:focus-visible { outline-color: var(--fokus); }
+.ar-start { background: var(--tinte); color: var(--auf-tinte); font-size: 16px; }
+.angebot a { background: var(--tinte); color: var(--auf-tinte); }
+.zum-start, .knopf-sekundaer, .chips button, .segment button { font-size: 13px; }
+.detail-titel, .textseite h1 { text-wrap: balance; }
