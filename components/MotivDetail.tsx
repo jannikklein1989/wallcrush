@@ -4,6 +4,7 @@ import { forwardRef, useEffect, useState } from 'react';
 import { MOTIVE } from '@/lib/daten';
 import ArSheet from './ArSheet';
 import TrustIcons from './TrustIcons';
+import BesuchSpruch from './BesuchSpruch';
 import { aehnliche, stilName } from '@/lib/daten';
 import type { Motiv } from '@/lib/typen';
 import { AR, Extern, Herz, Teilen, Zurueck } from './Icons';
@@ -123,6 +124,7 @@ const MotivDetail = forwardRef<HTMLImageElement, Props>(function MotivDetail(
           </div>
           <p className="anzeige">Anzeige · Demo-Link</p>
           <TrustIcons motiv={m} />
+          <BesuchSpruch motiv={m} />
           <button className="knopf-sekundaer" onClick={() => setAr(true)}><AR size={20} /> An meiner Wand ansehen</button>
           {ar && <ArSheet onSchliessen={() => setAr(false)} einzelbilder={[m, ...favoriten]} startModus="einzeln" startKante={startKante} />}
 

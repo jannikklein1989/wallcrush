@@ -20,7 +20,7 @@ export default function TrustIcons({ motiv }: { motiv: Motiv }) {
       <ul>
         {eintraege.map((a) => (
           <li key={a}>
-            {(() => { const I = ICON[a]; return <I size={18} />; })()}
+            {(() => { const I = ICON[a]; return <I size={24} />; })()}
             <span>{p.trust[a]}</span>
           </li>
         ))}
