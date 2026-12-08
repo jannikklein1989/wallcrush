@@ -426,3 +426,4 @@ body, .wand-viewport, .karte, .zone { transition: background-color 600ms ease, b
 @keyframes wc-puls { 0% { transform: scale(1); opacity: .7; } 100% { transform: scale(3.2); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .raum-bild.begleiter .puls::after { animation: none; } }
 .raum-galerie-schalter { position: absolute; z-index: 2; right: 8px; bottom: 8px; border: 0; border-radius: 999px; padding: 6px 10px; background: rgba(255,255,255,.82); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); font: 500 11px/14px var(--mono); text-transform: uppercase; letter-spacing: .06em; color: #1d1c1b; cursor: pointer; }
+.xr-hud { position: absolute; left: 8px; right: 8px; top: 76px; padding: 6px 8px; border-radius: 8px; background: rgba(0,0,0,.6); color: #9f9; font: 11px/15px var(--mono); pointer-events: none; }

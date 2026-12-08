@@ -89,10 +89,13 @@ const WandAr = forwardRef<WandArHandle, Props>(function WandAr({ einzelbilder, w
     camPos?: THREEType.Vector3;
     cam?: THREEType.PerspectiveCamera;
     finger: { x: number; y: number } | null;
+    xrFinger?: XRInputSource | null;
     griff?: THREEType.Vector3;
     fingerWand?: { p: THREEType.Vector3; n: THREEType.Vector3; abstand: number } | null;
     dreh2?: { start: number; basis: number } | null;
     keineWandSeit: number;
+    hud?: HTMLElement | null;
+    letzteEingabe?: string;
     modellGroesse: { w: number; h: number };
   }>({ phase: 'aus', finger: null, keineWandSeit: 0, modellGroesse: { w: 0.4, h: 0.6 } });
 
@@ -283,13 +286,24 @@ const WandAr = forwardRef<WandArHandle, Props>(function WandAr({ einzelbilder, w
     try { x.tSource = await session.requestHitTestSourceForTransientInput?.({ profile: 'generic-touchscreen' }); } catch { /* optional */ }
 
     session.addEventListener('select', () => { if (x.phase === 'bereit') platzieren(); });
+    // Verschieben über die XR-Eingabe selbst (Strahl des Fingers direkt von ARCore), unabhängig von DOM-Touch-Events
+    session.addEventListener('selectstart', (ev: XRInputSourceEvent) => {
+      if (x.phase !== 'platziert' || x.dreh2) return;
+      x.xrFinger = ev.inputSource;
+      x.griff = undefined;
+      x.letzteEingabe = 'XR-Finger';
+      log.current?.('AR: selectstart (XR-Finger)');
+    });
+    session.addEventListener('selectend', (ev: XRInputSourceEvent) => {
+      if (x.xrFinger === ev.inputSource) { x.xrFinger = null; x.griff = undefined; }
+    });
     session.addEventListener('end', () => {
       renderer.setAnimationLoop(null);
       x.hitSource?.cancel();
       x.tSource?.cancel();
       renderer.dispose();
       renderer.domElement.remove();
-      Object.assign(x, { session: undefined, renderer: undefined, hitSource: undefined, tSource: undefined, modell: undefined, finger: null, dreh2: null });
+      Object.assign(x, { session: undefined, renderer: undefined, hitSource: undefined, tSource: undefined, modell: undefined, finger: null, xrFinger: null, dreh2: null });
       setzePhase('aus');
       setWahl((w) => { onEnde?.(w); return w; });
       log.current?.('AR: beendet');
@@ -345,7 +359,7 @@ const WandAr = forwardRef<WandArHandle, Props>(function WandAr({ einzelbilder, w
 
       // 2) Finger-Treffer für die Eck-Erkennung merken
       x.fingerWand = null;
-      if (x.tSource && raum && x.phase === 'platziert' && x.finger) {
+      if (x.tSource && raum && x.phase === 'platziert' && (x.finger || x.xrFinger)) {
         for (const r of frame.getHitTestResultsForTransientInput(x.tSource)) {
           const h = r.results[0];
           const pose = h?.getPose(raum);
@@ -360,8 +374,22 @@ const WandAr = forwardRef<WandArHandle, Props>(function WandAr({ einzelbilder, w
       }
 
       // 3) Verschieben mit einem Finger: auf der Wandebene bleiben, an Ecken auf die nähere Wand wechseln
-      if (x.phase === 'platziert' && x.finger && !x.dreh2 && x.wandN) {
-        const s = fingerStrahl(x.finger.x, x.finger.y);
+      let strahl: { o: THREEType.Vector3; d: THREEType.Vector3 } | null = null;
+      if (x.phase === 'platziert' && !x.dreh2 && raum) {
+        if (x.xrFinger) {
+          const pose = frame.getPose(x.xrFinger.targetRaySpace, raum);
+          if (pose) {
+            tmpM.fromArray(pose.transform.matrix);
+            const o = new T.Vector3().setFromMatrixPosition(tmpM);
+            tmpQ.setFromRotationMatrix(tmpM);
+            strahl = { o, d: new T.Vector3(0, 0, -1).applyQuaternion(tmpQ).normalize() };
+          }
+        } else if (x.finger) {
+          strahl = fingerStrahl(x.finger.x, x.finger.y);
+        }
+      }
+      if (x.phase === 'platziert' && strahl && !x.dreh2 && x.wandN) {
+        const s = strahl;
         if (s) {
           const aufEbene = ebenenTreffer(s, x.anker!.position, x.wandN);
           const fw = x.fingerWand;
@@ -383,6 +411,9 @@ const WandAr = forwardRef<WandArHandle, Props>(function WandAr({ einzelbilder, w
         }
       }
 
+      if (x.hud) {
+        x.hud.textContent = `Phase ${x.phase} · Eingabe ${x.letzteEingabe ?? '–'} · XR-Finger ${x.xrFinger ? 'ja' : 'nein'} · DOM-Finger ${x.finger ? 'ja' : 'nein'} · Strahl ${strahl ? 'ja' : 'nein'} · Wand-N ${x.wandN ? x.wandN.toArray().map((v) => v.toFixed(2)).join(',') : '–'}`;
+      }
       renderer.render(szene, kamera);
     });
     return true;
@@ -399,11 +430,13 @@ const WandAr = forwardRef<WandArHandle, Props>(function WandAr({ einzelbilder, w
     const onStart = (ev: TouchEvent) => {
       const x = e.current;
       if (x.phase !== 'platziert' || aufUi(ev.target)) return;
+      x.letzteEingabe = `Touch ×${ev.touches.length}`;
       if (ev.touches.length === 1) {
         x.finger = { x: ev.touches[0].clientX, y: ev.touches[0].clientY };
         x.griff = undefined;
       } else if (ev.touches.length === 2 && x.dreh) {
         x.finger = null;
+        x.xrFinger = null;
         x.dreh2 = { start: winkel(ev.touches[0], ev.touches[1]), basis: x.dreh.rotation.z };
       }
     };
@@ -503,6 +536,9 @@ const WandAr = forwardRef<WandArHandle, Props>(function WandAr({ einzelbilder, w
       )}
 
       {hinweis && <div className="xr-toast" role="status">{hinweis}</div>}
+      {phase !== 'aus' && typeof location !== 'undefined' && location.search.includes('debug=ar') && (
+        <div className="xr-hud" ref={(el) => { e.current.hud = el; }} />
+      )}
       {laedt && phase !== 'aus' && <div className="xr-laedt" aria-hidden="true" />}
     </div>,
     koerper,
