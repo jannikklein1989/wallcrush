@@ -84,6 +84,15 @@ export const ZielKreuz = ({ size }: P) => (
   </svg>
 );
 
+/** Neu platzieren (AR): Zielkreis mit Pfeil */
+export const NeuPlatzieren = ({ size }: P) => (
+  <svg {...svg(size)}>
+    <path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3" {...S} strokeWidth={2.8} />
+    <path fill="currentColor" d="M21 3v7h-7z" />
+    <circle cx="12" cy="12" r="3" fill="currentColor" />
+  </svg>
+);
+
 /* ---------- Trust-Icons (gleicher Stil) ---------- */
 export const Versand = ({ size }: P) => (
   <svg {...svg(size)} fill="currentColor">

@@ -21,7 +21,13 @@ const RAHMEN_BREITE = 0.02;
 const RAHMEN_TIEFE = 0.025;
 const PLATTE = 0.003;
 
-async function ladeCanvas(src: string, maxKante = 1400) {
+const canvasCache = new Map<string, Promise<HTMLCanvasElement>>();
+function ladeCanvas(src: string, maxKante = 1400) {
+  const k = `${src}|${maxKante}`;
+  if (!canvasCache.has(k)) canvasCache.set(k, ladeCanvasNeu(src, maxKante));
+  return canvasCache.get(k)!;
+}
+async function ladeCanvasNeu(src: string, maxKante: number) {
   const img = new Image();
   img.crossOrigin = 'anonymous';
   img.src = src;
@@ -59,9 +65,10 @@ function holzCanvas(laengs: 'x' | 'y') {
   return c;
 }
 
-async function baueSzene(tafeln: Tafel[], rahmen: RahmenId) {
+/** Gruppe mit Bild(ern), Platte und Rahmen. Mitte im Ursprung, Rückseite bei z = 0, Vorderseite zeigt nach +Z. */
+export async function baueGruppe(tafeln: Tafel[], rahmen: RahmenId) {
   const THREE = await import('three');
-  const szene = new THREE.Scene();
+  const szene = new THREE.Group();
   const minX = Math.min(...tafeln.map((t) => t.x)), maxX = Math.max(...tafeln.map((t) => t.x + t.w));
   const minY = Math.min(...tafeln.map((t) => t.y)), maxY = Math.max(...tafeln.map((t) => t.y + t.h));
   const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
@@ -121,6 +128,13 @@ async function baueSzene(tafeln: Tafel[], rahmen: RahmenId) {
   return szene;
 }
 
+async function baueSzene(tafeln: Tafel[], rahmen: RahmenId) {
+  const THREE = await import('three');
+  const s = new THREE.Scene();
+  s.add(await baueGruppe(tafeln, rahmen));
+  return s;
+}
+
 export async function baueGlb(tafeln: Tafel[], rahmen: RahmenId = 'ohne'): Promise<Blob> {
   const szene = await baueSzene(tafeln, rahmen);
   const { GLTFExporter } = await import('three/examples/jsm/exporters/GLTFExporter.js');
@@ -140,4 +154,20 @@ export async function baueUsdz(tafeln: Tafel[], rahmen: RahmenId = 'ohne'): Prom
     quickLookCompatible: true,
   } as never);
   return new Blob([daten as BlobPart], { type: 'model/vnd.usdz+zip' });
+}
+
+/** Tafeln für ein Einzelbild: lange Kante in cm. */
+export function tafelnEinzel(m: { w: number; h: number }, bild: string, kanteCm: number): Tafel[] {
+  const r = m.w / m.h;
+  return [{ bild, x: 0, y: 0, w: (r >= 1 ? kanteCm : kanteCm * r) / 100, h: (r >= 1 ? kanteCm / r : kanteCm) / 100 }];
+}
+
+/** Tafeln für ein Wandset: Gesamtbreite in cm. Anordnung hat y nach unten, Tafel y nach oben. */
+export function tafelnSet(
+  a: { breite: number; hoehe: number; plaetze: { motiv: { id: string }; x: number; y: number; w: number; h: number }[] },
+  breiteCm: number,
+  bild: (m: { id: string }) => string,
+): Tafel[] {
+  const s = breiteCm / 100 / a.breite;
+  return a.plaetze.map((p) => ({ bild: bild(p.motiv), x: p.x * s, y: (a.hoehe - p.y - p.h) * s, w: p.w * s, h: p.h * s }));
 }

@@ -6,12 +6,13 @@
  * Technik: <model-viewer> → iOS Quick Look (eigenes USDZ, lib/ar-modell.ts), Android WebXR / Scene Viewer.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { baueGlb, baueUsdz, RAHMEN, type RahmenId, type Tafel } from '@/lib/ar-modell';
+import { baueGlb, baueUsdz, RAHMEN, tafelnEinzel, tafelnSet, type RahmenId, type Tafel } from '@/lib/ar-modell';
 import type { Anordnung } from '@/lib/wandset';
 import type { Motiv } from '@/lib/typen';
 import { bildGross, bildKlein } from './MotivDetail';
 import { Schliessen } from './Icons';
 import QrCode from './QrCode';
+import WandAr, { type WandArHandle } from './WandAr';
 
 type Props = {
   onSchliessen: () => void;
@@ -61,9 +62,33 @@ export default function ArSheet({ onSchliessen, einzelbilder, wandset, startModu
   }, []);
 
   const motiv = einzelbilder[auswahl];
-  // Android + Einzelbild: direkt Googles AR-Ansicht (Scene Viewer) mit dem fertigen Modell starten.
-  // Robuster als model-viewers Automatik, die nach einem gescheiterten Versuch für die ganze Seite sperrt.
-  const androidDirekt = istAndroid && !(modus === 'set' && wandset);
+  const istSet = modus === 'set' && !!wandset;
+  // Android: 1) eigene AR-Ansicht (WebXR, mit eigenen Buttons), 2) Einzelbild: Googles AR-Ansicht mit fertigem Modell
+  const wandAr = useRef<WandArHandle>(null);
+  const [xrOk, setXrOk] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (!istAndroid) return;
+    const nx = (navigator as Navigator & { xr?: XRSystem }).xr;
+    if (!nx) { setXrOk(false); return; }
+    nx.isSessionSupported('immersive-ar').then(setXrOk).catch(() => setXrOk(false));
+  }, [istAndroid]);
+  const weg: 'inapp' | 'quicklook' | 'webxr' | 'sceneviewer' | 'keins' | 'qr' =
+    inApp ? 'inapp'
+    : istIos ? 'quicklook'
+    : istAndroid ? (xrOk !== false ? 'webxr' : istSet ? 'keins' : 'sceneviewer')
+    : istMobil ? 'keins'
+    : 'qr';
+  const androidStarten = async () => {
+    if (weg === 'webxr' && wandAr.current) {
+      log('Eigene AR-Ansicht (WebXR) starten');
+      const ok = await wandAr.current.start({ auswahl, kante, setBreite, rahmen });
+      if (ok) return;
+      log('WebXR ging nicht, Rückfall');
+      setXrOk(false);
+      if (istSet) return;
+    }
+    if (!istSet) sceneViewerStarten();
+  };
   useEffect(() => {
     const q = new URLSearchParams(location.search);
     if (q.get('arfehler') === '1') setSvFehler(true);
@@ -109,16 +134,7 @@ export default function ArSheet({ onSchliessen, einzelbilder, wandset, startModu
     let aktiv = true;
     let url: string | null = null;
     setLaedt(true);
-    let tafeln: Tafel[];
-    if (modus === 'set' && wandset) {
-      const s = setBreite / 100 / wandset.breite;
-      tafeln = wandset.plaetze.map((p) => ({ bild: bildGross(p.motiv), x: p.x * s, y: (wandset.hoehe - p.y - p.h) * s, w: p.w * s, h: p.h * s }));
-    } else {
-      const r = motiv.w / motiv.h;
-      const w = (r >= 1 ? kante : kante * r) / 100;
-      const h = (r >= 1 ? kante / r : kante) / 100;
-      tafeln = [{ bild: bildGross(motiv), x: 0, y: 0, w, h }];
-    }
+    const tafeln: Tafel[] = modus === 'set' && wandset ? tafelnSet(wandset, setBreite, bildGross as never) : tafelnEinzel(motiv, bildGross(motiv), kante);
     let iosUrl: string | null = null;
     if (modus === 'set' && wandset) {
       baueGlb(tafeln, rahmen).then((b) => {
@@ -253,7 +269,7 @@ export default function ArSheet({ onSchliessen, einzelbilder, wandset, startModu
             <span>Bitte die Google-App und „Google Play-Dienste für AR“ im Play Store aktualisieren und es noch einmal versuchen.</span>
           </div>
         )}
-        {arMoeglich === false && istMobil && !inApp && !androidDirekt && (
+        {((weg === 'keins') || (weg === 'quicklook' && arMoeglich === false)) && (
           <div className="hinweis-box">
             <strong>AR startet auf diesem Handy gerade nicht</strong>
             <span>
@@ -265,7 +281,7 @@ export default function ArSheet({ onSchliessen, einzelbilder, wandset, startModu
             </span>
           </div>
         )}
-        {arMoeglich === false && !istMobil && !inApp ? (
+        {weg === 'qr' ? (
           <div className="qr-uebergabe">
             <QrCode text={handyUrl} />
             <div>
@@ -276,25 +292,41 @@ export default function ArSheet({ onSchliessen, einzelbilder, wandset, startModu
         ) : (
         <button
           className="haendler ar-start"
-          disabled={inApp || (!androidDirekt && (laedt || arMoeglich === false || (istIos && !iosSrc)))}
+          disabled={weg === 'inapp' || weg === 'keins' || (weg === 'quicklook' && (laedt || !iosSrc || arMoeglich === false))}
           onClick={() => {
-            if (androidDirekt) return sceneViewerStarten();
-            log('model-viewer activateAR()');
+            if (istAndroid) return androidStarten();
+            log('model-viewer activateAR() (Quick Look)');
             mvRef.current?.activateAR?.();
           }}
         >
           An meiner Wand ansehen
         </button>
         )}
+        {weg === 'webxr' && !istSet && (
+          <button className="link-knopf" onClick={sceneViewerStarten}>Klappt nicht? In Googles AR-Ansicht öffnen</button>
+        )}
         <p className="anzeige">
           {istIos
             ? 'So geht’s: Kamera auf eine freie Wand richten und das Handy langsam hin und her bewegen, bis die Wand erkannt ist. Das Bild hängt sich dann an die Stelle, auf die du schaust. Mit einem Finger verschieben, mit zwei Fingern drehen.'
-            : 'So geht’s: Kamera auf eine freie Wand richten und langsam bewegen, bis die Wand erkannt ist. Antippen setzt das Bild, ziehen verschiebt es, zwei Finger drehen.'}
+            : weg === 'webxr'
+              ? 'So geht’s: Kamera auf eine freie Wand richten und langsam bewegen. Sobald der Zielkreis erscheint, „Hier aufhängen“ tippen. Ein Finger verschiebt, zwei Finger drehen, ⟲ setzt neu.'
+              : 'So geht’s: Kamera auf eine freie Wand richten und langsam bewegen, bis die Wand erkannt ist. Antippen setzt das Bild, ziehen verschiebt es.'}
         </p>
         {diag && (
-          <pre className="ar-diag">{[`Weg: ${inApp ? 'In-App-Browser' : istIos ? 'iOS Quick Look' : androidDirekt ? 'Android Scene Viewer (direkt)' : istAndroid ? 'Android WebXR (Wandset)' : istMobil ? 'Handy unbekannt' : 'Rechner (QR)'}`, ...diag].join('\n')}</pre>
+          <pre className="ar-diag">{[`Weg: ${weg} (WebXR geprüft: ${xrOk})`, ...diag].join('\n')}</pre>
         )}
       </div>
+      <WandAr
+        ref={wandAr}
+        einzelbilder={einzelbilder}
+        wandset={wandset}
+        modus={modus}
+        kanten={KANTEN}
+        setBreiten={SET_BREITEN}
+        bild={bildGross}
+        onLog={log}
+        onEnde={(w) => { setAuswahl(w.auswahl); setKante(w.kante); setSetBreite(w.setBreite); setRahmen(w.rahmen); }}
+      />
     </>
   );
 }

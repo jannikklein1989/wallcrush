@@ -390,3 +390,31 @@ body, .wand-viewport, .karte, .zone { transition: background-color 600ms ease, b
 .preis-hinweis { margin: 2px 0 0; font: 400 12px/17px var(--mono); color: var(--tinte-2); }
 .preis-demo::after { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 2px; background: #e8c547; margin-left: 6px; }
 .ar-diag { margin-top: 12px; padding: 10px; border-radius: 8px; background: #111; color: #9f9; font: 11px/15px var(--mono); white-space: pre-wrap; word-break: break-all; }
+
+/* Eigene AR-Ansicht (WebXR + DOM-Overlay), erster Vorschlag */
+.xr-overlay { position: fixed; inset: 0; z-index: 200; pointer-events: auto; color: #fff; font-family: var(--sans); touch-action: none; user-select: none; -webkit-user-select: none; }
+.xr-overlay.aus { display: none; }
+.xr-oben { position: absolute; top: max(14px, env(safe-area-inset-top)); left: 14px; right: 14px; display: flex; justify-content: space-between; pointer-events: none; }
+.xr-oben > * { pointer-events: auto; }
+.xr-rund { width: 52px; height: 52px; border-radius: 999px; border: 0; background: rgba(20,19,18,.55); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); color: #fff; display: grid; place-items: center; cursor: pointer; box-shadow: 0 2px 12px rgba(0,0,0,.25); }
+.xr-rund.klein { width: 40px; height: 40px; }
+.xr-rund.spiegeln svg { transform: scaleX(-1); }
+.xr-suchen { position: absolute; left: 24px; right: 24px; top: 38%; text-align: center; text-shadow: 0 1px 4px rgba(0,0,0,.5); }
+.xr-suchen p { margin: 14px 0 0; font-size: 17px; line-height: 23px; font-weight: 600; }
+.xr-handy { display: inline-block; width: 34px; height: 56px; border: 3px solid #fff; border-radius: 9px; animation: xr-schwenk 2.2s ease-in-out infinite; box-shadow: 0 2px 8px rgba(0,0,0,.3); }
+@keyframes xr-schwenk { 0%, 100% { transform: translateX(-26px) rotate(-8deg); } 50% { transform: translateX(26px) rotate(8deg); } }
+.xr-klein { font: 500 12px/17px var(--mono); opacity: .92; margin: 8px 0 0; text-shadow: 0 1px 3px rgba(0,0,0,.5); }
+.xr-klein.mitte { text-align: center; }
+.xr-unten { position: absolute; left: 12px; right: 12px; bottom: max(18px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.xr-aufhaengen { height: 56px; padding: 0 26px; border: 0; border-radius: 999px; background: var(--aktion, #d9126f); color: #fff; font: 800 16px/20px var(--sans); text-transform: uppercase; letter-spacing: .06em; display: inline-flex; align-items: center; gap: 10px; box-shadow: 0 6px 20px rgba(0,0,0,.3); }
+.xr-chips, .xr-rahmen, .xr-wechsel { display: flex; gap: 6px; padding: 6px; border-radius: 999px; background: rgba(20,19,18,.55); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); align-items: center; }
+.xr-chips button { height: 36px; padding: 0 14px; border: 0; border-radius: 999px; background: transparent; color: #fff; font: 500 13px/16px var(--mono); }
+.xr-chips button[aria-pressed='true'] { background: #fff; color: #1d1c1b; }
+.xr-rahmen button { width: 36px; height: 36px; border-radius: 999px; border: 2px solid transparent; background: none; display: grid; place-items: center; padding: 0; }
+.xr-rahmen button[aria-pressed='true'] { border-color: #fff; }
+.xr-rahmen .rahmen-muster { width: 24px; height: 24px; border-radius: 999px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.5); }
+.xr-wechsel span { min-width: 120px; max-width: 52vw; text-align: center; font-size: 14px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.xr-toast { position: absolute; left: 50%; top: 22%; transform: translateX(-50%); padding: 10px 16px; border-radius: 999px; background: rgba(20,19,18,.75); font-size: 14px; font-weight: 600; max-width: 86vw; text-align: center; }
+.xr-laedt { position: absolute; left: 50%; top: 50%; width: 34px; height: 34px; margin: -17px; border-radius: 999px; border: 3px solid rgba(255,255,255,.35); border-top-color: #fff; animation: xr-dreh .8s linear infinite; }
+@keyframes xr-dreh { to { transform: rotate(360deg); } }
+.link-knopf { margin: 10px auto 0; display: block; border: 0; background: none; padding: 4px; font: 500 13px/18px var(--sans); color: var(--tinte-2); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
