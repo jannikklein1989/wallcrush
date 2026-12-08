@@ -38,14 +38,29 @@ export default function WandsetAnsicht() {
   const { ids } = useMerkliste();
   const [bereit, setBereit] = useState(false);
   useEffect(() => setBereit(true), []);
+  // QR-Übergabe vom Rechner: ?ar=1&m=24.29.17&a=salon&b=150 bringt die Auswahl mit
+  const [uebergabe, setUebergabe] = useState<{ ids: string[]; a?: string; b?: number } | null>(null);
+  useEffect(() => {
+    const q = new URLSearchParams(location.search);
+    const m = q.get('m');
+    if (m) setUebergabe({ ids: m.split('.').map((x) => `poster-${x.padStart(2, '0')}`), a: q.get('a') ?? undefined, b: Number(q.get('b')) || undefined });
+  }, []);
+  const quelle = uebergabe?.ids ?? ids;
   const motive = useMemo(
-    () => ids.map((id) => MOTIVE.find((m) => m.id === id)).filter(Boolean).slice(0, MAX) as Motiv[],
-    [ids],
+    () => quelle.map((id) => MOTIVE.find((m) => m.id === id)).filter(Boolean).slice(0, MAX) as Motiv[],
+    [quelle.join(',')], // eslint-disable-line react-hooks/exhaustive-deps
   );
   const liste = useMemo(() => anordnungen(motive), [motive]);
   const [aktiv, setAktiv] = useState(0);
   const [ar, setAr] = useState(false);
   const buehneRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!uebergabe || !liste.length) return;
+    const i = Math.max(0, liste.findIndex((x) => x.id === uebergabe.a));
+    setAktiv(i);
+    requestAnimationFrame(() => buehneRef.current?.scrollTo({ left: i * buehneRef.current.clientWidth }));
+    if (new URLSearchParams(location.search).get('ar') === '1') setAr(true);
+  }, [uebergabe, liste.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const onScroll = () => {
     const el = buehneRef.current;
@@ -88,7 +103,7 @@ export default function WandsetAnsicht() {
             <h1 className="detail-titel">{liste[aktiv]?.name ?? 'Dein Wandset'}</h1>
             <p className="meta">
               {motive.length} Motive · Wischen für weitere Anordnungen
-              {ids.length > MAX ? ` · die ${MAX} zuletzt gemerkten` : ''}
+              {!uebergabe && ids.length > MAX ? ` · die ${MAX} zuletzt gemerkten` : ''}
             </p>
             <button className="knopf-sekundaer" onClick={() => setAr(true)} disabled={!liste.length}><AR size={20} /> An meiner Wand ansehen</button>
 
@@ -113,7 +128,7 @@ export default function WandsetAnsicht() {
       )}
 
       {ar && liste[aktiv] && (
-        <ArSheet onSchliessen={() => setAr(false)} einzelbilder={motive} wandset={liste[aktiv]} startModus="set" />
+        <ArSheet onSchliessen={() => setAr(false)} einzelbilder={motive} wandset={liste[aktiv]} startModus="set" startBreite={uebergabe?.b} />
       )}
     </div>
   );

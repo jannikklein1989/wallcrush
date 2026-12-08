@@ -12,12 +12,15 @@ import type { Anordnung } from '@/lib/wandset';
 import type { Motiv } from '@/lib/typen';
 import { bildGross, bildKlein } from './MotivDetail';
 import { Schliessen } from './Icons';
+import QrCode from './QrCode';
 
 type Props = {
   onSchliessen: () => void;
   einzelbilder: Motiv[]; // erstes = vorausgewählt
   wandset?: Anordnung; // falls vorhanden: Modus „Als Set“ möglich
   startModus?: 'set' | 'einzeln';
+  startKante?: number;
+  startBreite?: number;
 };
 
 const KANTEN = [40, 60, 90]; // lange Kante in cm, Einzelbild
@@ -28,11 +31,11 @@ export function istInAppBrowser() {
   return /Instagram|FBAN|FBAV|FB_IAB|TikTok|musical_ly|Bytedance|BytedanceWebview|Line\//i.test(navigator.userAgent);
 }
 
-export default function ArSheet({ onSchliessen, einzelbilder, wandset, startModus }: Props) {
+export default function ArSheet({ onSchliessen, einzelbilder, wandset, startModus, startKante, startBreite }: Props) {
   const [modus, setModus] = useState<'set' | 'einzeln'>(wandset && startModus !== 'einzeln' ? 'set' : 'einzeln');
   const [auswahl, setAuswahl] = useState(0);
-  const [kante, setKante] = useState(60);
-  const [setBreite, setSetBreite] = useState(150);
+  const [kante, setKante] = useState(startKante && KANTEN.includes(startKante) ? startKante : 60);
+  const [setBreite, setSetBreite] = useState(startBreite && SET_BREITEN.includes(startBreite) ? startBreite : 150);
   const [src, setSrc] = useState<string | null>(null);
   const [iosSrc, setIosSrc] = useState<string | null>(null);
   const [laedt, setLaedt] = useState(true);
@@ -46,6 +49,15 @@ export default function ArSheet({ onSchliessen, einzelbilder, wandset, startModu
   }, []);
 
   const motiv = einzelbilder[auswahl];
+  // Übergabe Rechner → Handy: Link auf dieselbe Auswahl, öffnet dort direkt die AR-Ansicht
+  const handyUrl = useMemo(() => {
+    if (typeof window === 'undefined') return '';
+    if (modus === 'set' && wandset) {
+      const ids = einzelbilder.map((m) => m.id.replace('poster-', '')).join('.');
+      return `${location.origin}/wandset/?ar=1&m=${ids}&a=${wandset.id}&b=${setBreite}`;
+    }
+    return `${location.origin}/motiv/${motiv.slug}/?ar=1&g=${kante}`;
+  }, [modus, wandset, einzelbilder, setBreite, motiv, kante]);
   const masse = useMemo(() => {
     if (modus === 'set' && wandset) {
       const s = setBreite / wandset.breite;
@@ -177,6 +189,15 @@ export default function ArSheet({ onSchliessen, einzelbilder, wandset, startModu
           })}
         </div>
 
+        {arMoeglich === false && !inApp ? (
+          <div className="qr-uebergabe">
+            <QrCode text={handyUrl} />
+            <div>
+              <strong>Mit dem Handy scannen</strong>
+              <p className="meta">Öffnet genau diese Auswahl ({masse}) auf deinem Handy. Dort nur noch auf „An meiner Wand ansehen“ tippen.</p>
+            </div>
+          </div>
+        ) : (
         <button
           className="haendler ar-start"
           disabled={laedt || inApp || arMoeglich === false || (istIos && !iosSrc)}
@@ -184,8 +205,6 @@ export default function ArSheet({ onSchliessen, einzelbilder, wandset, startModu
         >
           An meiner Wand ansehen
         </button>
-        {arMoeglich === false && !inApp && (
-          <p className="anzeige">Auf diesem Gerät ist AR nicht verfügbar. Öffne die Seite auf einem iPhone oder Android-Handy. Die Vorschau oben kannst du drehen.</p>
         )}
         <p className="anzeige">
           {istIos

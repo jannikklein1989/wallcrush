@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { forwardRef, useState } from 'react';
+import { forwardRef, useEffect, useState } from 'react';
 import { MOTIVE } from '@/lib/daten';
 import ArSheet from './ArSheet';
 import TrustIcons from './TrustIcons';
@@ -50,6 +50,16 @@ const MotivDetail = forwardRef<HTMLImageElement, Props>(function MotivDetail(
   const liste = aehnliche(m);
   const { ids } = useMerkliste();
   const [ar, setAr] = useState(false);
+  const [startKante, setStartKante] = useState<number | undefined>();
+  // QR-Übergabe vom Rechner: ?ar=1&g=60 öffnet direkt die AR-Ansicht (nur als eigene Seite)
+  useEffect(() => {
+    if (onZurueck) return;
+    const q = new URLSearchParams(location.search);
+    if (q.get('ar') === '1') {
+      setStartKante(Number(q.get('g')) || undefined);
+      setAr(true);
+    }
+  }, [onZurueck]);
   const favoriten = ids.filter((id) => id !== m.id).map((id) => MOTIVE.find((x) => x.id === id)).filter(Boolean) as Motiv[];
 
   return (
@@ -114,7 +124,7 @@ const MotivDetail = forwardRef<HTMLImageElement, Props>(function MotivDetail(
           <p className="anzeige">Anzeige · Demo-Link, noch kein echtes Angebot</p>
           <TrustIcons motiv={m} />
           <button className="knopf-sekundaer" onClick={() => setAr(true)}><AR size={20} /> An meiner Wand ansehen</button>
-          {ar && <ArSheet onSchliessen={() => setAr(false)} einzelbilder={[m, ...favoriten]} startModus="einzeln" />}
+          {ar && <ArSheet onSchliessen={() => setAr(false)} einzelbilder={[m, ...favoriten]} startModus="einzeln" startKante={startKante} />}
 
           <section className="aehnlich" aria-labelledby="aehnlich-titel">
             <h2 id="aehnlich-titel">Visuell ähnlich</h2>
