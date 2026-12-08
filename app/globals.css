@@ -205,3 +205,54 @@ button { font: inherit; color: inherit; }
 
 /* Auf der Wand scrollt die Seite selbst nie (kein Gummiband auf iOS) */
 html:has(.wand-viewport), html:has(.wand-viewport) body { overflow: hidden; height: 100%; overscroll-behavior: none; }
+
+/* Trust-Icons */
+.trust { margin-top: 14px; }
+.trust ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; }
+.trust li { display: flex; align-items: center; gap: 8px; font-size: 13px; line-height: 18px; color: var(--tinte); }
+.trust svg { flex: none; color: var(--tinte-2); }
+.trust-platzhalter { margin: 8px 0 0; font-size: 13px; line-height: 18px; color: var(--tinte-2); }
+.trust-platzhalter::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 2px; background: #e8c547; margin-right: 6px; }
+
+/* AR + Wandset */
+.ar-sheet { display: flex; flex-direction: column; }
+.hinweis-box { margin-top: 12px; padding: 12px 14px; border-radius: 12px; background: var(--papier-weiss); border: 1px solid var(--linie); display: grid; gap: 2px; font-size: 14px; line-height: 20px; }
+.segment { margin-top: 14px; display: grid; grid-template-columns: 1fr 1fr; padding: 3px; border-radius: 999px; background: var(--wand); }
+.segment button { height: 38px; border: 0; border-radius: 999px; background: transparent; font-size: 14px; font-weight: 500; cursor: pointer; }
+.segment button[aria-selected='true'] { background: var(--papier-weiss); box-shadow: 0 1px 2px rgba(0,0,0,.15); }
+.ar-vorschau { position: relative; margin-top: 14px; height: 260px; border-radius: 12px; overflow: hidden; background: var(--wand); }
+.ar-laedt { position: absolute; inset: 0; display: grid; place-items: center; font-size: 13px; color: var(--tinte-2); }
+.ar-label { margin: 16px 0 8px; font-size: 14px; line-height: 20px; font-weight: 500; }
+.ar-auswahl { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
+.ar-auswahl button { flex: none; padding: 0; border: 2px solid transparent; border-radius: 4px; background: none; cursor: pointer; height: 64px; }
+.ar-auswahl button[aria-pressed='true'] { border-color: var(--tinte); }
+.ar-auswahl img { height: 100%; width: auto; display: block; border-radius: 2px; }
+.chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.chips button { height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--linie-stark); background: transparent; font-size: 14px; cursor: pointer; }
+.chips button[aria-pressed='true'] { background: var(--tinte); color: var(--auf-tinte); border-color: var(--tinte); }
+.ar-start { margin-top: 18px; border: 0; cursor: pointer; flex: none; width: 100%; }
+.ar-start:disabled { opacity: .45; cursor: default; }
+.knopf-sekundaer { margin-top: 14px; width: 100%; height: 44px; border-radius: 999px; border: 1px solid var(--linie-stark); background: transparent; font-size: 15px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; }
+.knopf-sekundaer:disabled { opacity: .45; cursor: default; }
+
+.wandset-seite { min-height: 100vh; min-height: 100dvh; background: var(--papier); }
+.wandset-buehne { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.wandset-buehne::-webkit-scrollbar { display: none; }
+.wandset-folie { flex: 0 0 100%; scroll-snap-align: center; padding: 0 18px; }
+.wandset-wand { position: relative; background: var(--wand); border-radius: 4px; height: 52vh; height: 52dvh; max-height: 560px; overflow: hidden; }
+.wandset-wand .bild { position: absolute; box-shadow: var(--schatten-karte); border-radius: 2px; overflow: hidden; }
+.wandset-wand .bild img { width: 100%; height: 100%; display: block; }
+.wandset-punkte { display: flex; justify-content: center; gap: 6px; margin-top: 12px; }
+.wandset-punkte button { width: 44px; height: 24px; border: 0; background: none; display: grid; place-items: center; cursor: pointer; padding: 0; }
+.wandset-punkte button span { width: 8px; height: 8px; border-radius: 99px; background: var(--linie-stark); }
+.wandset-punkte button[aria-current='true'] span { background: var(--tinte); width: 20px; }
+.wandset-info { max-width: 720px; margin: 0 auto; padding: 8px 18px 48px; }
+.wandset-liste { list-style: none; padding: 0; margin: 16px 0 0; display: grid; gap: 16px; }
+.wandset-liste li { display: grid; grid-template-columns: 64px 1fr; gap: 12px; align-items: start; }
+.wandset-liste img { width: 64px; height: auto; border-radius: 2px; box-shadow: var(--schatten-karte); }
+.wandset-liste h3 { font-size: 16px; line-height: 22px; font-weight: 600; margin: 0; }
+.wandset-liste .haendler { height: 40px; font-size: 15px; margin-top: 8px; width: 100%; }
+@media (min-width: 640px) {
+  .wandset-folie { padding: 0 32px; }
+  .wandset-wand { height: 62vh; max-height: 640px; }
+}

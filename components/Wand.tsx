@@ -528,6 +528,10 @@ export default function Wand({ stil }: { stil?: string }) {
                 ))}
               </div>
             )}
+            <Link className="knopf-sekundaer" href="/wandset/" aria-disabled={merkMotive.length < 2} style={merkMotive.length < 2 ? { opacity: 0.45, pointerEvents: 'none' } : undefined}>
+              Als Wandset ansehen{merkMotive.length > 5 ? ' (die letzten 5)' : ''}
+            </Link>
+            {merkMotive.length < 2 && <p className="meta">Ab 2 gemerkten Motiven</p>}
             <p className="meta" style={{ marginTop: 24 }}>Die Merkliste liegt nur auf diesem Gerät, ohne Konto.</p>
             <footer className="detail-fuss">
               <Link href="/impressum/">Impressum</Link>

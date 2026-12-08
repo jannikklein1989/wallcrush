@@ -1,6 +1,9 @@
 'use client';
 import Link from 'next/link';
-import { forwardRef } from 'react';
+import { forwardRef, useState } from 'react';
+import { MOTIVE } from '@/lib/daten';
+import ArSheet from './ArSheet';
+import TrustIcons from './TrustIcons';
 import { aehnliche, stilName } from '@/lib/daten';
 import type { Motiv } from '@/lib/typen';
 import { Extern, Herz, Teilen, Zurueck } from './Icons';
@@ -45,6 +48,9 @@ const MotivDetail = forwardRef<HTMLImageElement, Props>(function MotivDetail(
   const { istGemerkt, umschalten } = useMerkliste();
   const gemerkt = istGemerkt(m.id);
   const liste = aehnliche(m);
+  const { ids } = useMerkliste();
+  const [ar, setAr] = useState(false);
+  const favoriten = ids.filter((id) => id !== m.id).map((id) => MOTIVE.find((x) => x.id === id)).filter(Boolean) as Motiv[];
 
   return (
     <div className="detail">
@@ -106,7 +112,9 @@ const MotivDetail = forwardRef<HTMLImageElement, Props>(function MotivDetail(
             </button>
           </div>
           <p className="anzeige">Anzeige · Demo-Link, noch kein echtes Angebot</p>
-          <div className="ar-platz" aria-hidden="true" />
+          <TrustIcons motiv={m} />
+          <button className="knopf-sekundaer" onClick={() => setAr(true)}>An meiner Wand ansehen</button>
+          {ar && <ArSheet onSchliessen={() => setAr(false)} einzelbilder={[m, ...favoriten]} startModus="einzeln" />}
 
           <section className="aehnlich" aria-labelledby="aehnlich-titel">
             <h2 id="aehnlich-titel">Visuell ähnlich</h2>
