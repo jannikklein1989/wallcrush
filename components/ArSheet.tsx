@@ -7,6 +7,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { baueGlb, type Tafel } from '@/lib/glb';
+import { baueUsdz } from '@/lib/usdz';
 import type { Anordnung } from '@/lib/wandset';
 import type { Motiv } from '@/lib/typen';
 import { bildGross, bildKlein } from './MotivDetail';
@@ -33,10 +34,12 @@ export default function ArSheet({ onSchliessen, einzelbilder, wandset, startModu
   const [kante, setKante] = useState(60);
   const [setBreite, setSetBreite] = useState(150);
   const [src, setSrc] = useState<string | null>(null);
+  const [iosSrc, setIosSrc] = useState<string | null>(null);
   const [laedt, setLaedt] = useState(true);
   const [arMoeglich, setArMoeglich] = useState<boolean | null>(null);
   const mvRef = useRef<HTMLElement & { activateAR?: () => void; canActivateAR?: boolean }>(null);
   const inApp = useMemo(istInAppBrowser, []);
+  const istIos = useMemo(() => typeof navigator !== 'undefined' && (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)), []);
 
   useEffect(() => {
     import('@google/model-viewer');
@@ -69,14 +72,25 @@ export default function ArSheet({ onSchliessen, einzelbilder, wandset, startModu
       const h = (r >= 1 ? kante / r : kante) / 100;
       tafeln = [{ bild: bildGross(motiv), x: 0, y: 0, w, h }];
     }
+    let iosUrl: string | null = null;
     baueGlb(tafeln).then((b) => {
       if (!aktiv) return;
       url = URL.createObjectURL(b);
       setSrc(url);
     });
+    // iOS: eigenes USDZ mit Wand-Verankerung
+    if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
+      setIosSrc(null);
+      baueUsdz(tafeln).then((b) => {
+        if (!aktiv) return;
+        iosUrl = URL.createObjectURL(b);
+        setIosSrc(iosUrl);
+      }).catch(() => setIosSrc(null));
+    }
     return () => {
       aktiv = false;
       if (url) setTimeout(() => URL.revokeObjectURL(url!), 2000);
+      if (iosUrl) setTimeout(() => URL.revokeObjectURL(iosUrl!), 2000);
     };
   }, [modus, wandset, setBreite, motiv, kante]);
 
@@ -122,7 +136,8 @@ export default function ArSheet({ onSchliessen, einzelbilder, wandset, startModu
               src={src}
               alt="3D-Vorschau in echter Größe"
               ar=""
-              ar-modes="webxr scene-viewer quick-look"
+              ar-modes="webxr quick-look"
+              ios-src={iosSrc ?? undefined}
               ar-placement="wall"
               ar-scale="fixed"
               camera-controls=""
@@ -164,7 +179,7 @@ export default function ArSheet({ onSchliessen, einzelbilder, wandset, startModu
 
         <button
           className="haendler ar-start"
-          disabled={laedt || inApp || arMoeglich === false}
+          disabled={laedt || inApp || arMoeglich === false || (istIos && !iosSrc)}
           onClick={() => mvRef.current?.activateAR?.()}
         >
           An meiner Wand ansehen
@@ -172,7 +187,11 @@ export default function ArSheet({ onSchliessen, einzelbilder, wandset, startModu
         {arMoeglich === false && !inApp && (
           <p className="anzeige">Auf diesem Gerät ist AR nicht verfügbar. Öffne die Seite auf einem iPhone oder Android-Handy. Die Vorschau oben kannst du drehen.</p>
         )}
-        <p className="anzeige">Tipp: Richte die Kamera auf eine freie Wand und bewege das Handy langsam, bis die Wand erkannt ist.</p>
+        <p className="anzeige">
+          {istIos
+            ? 'So geht’s: Kamera auf eine freie Wand richten und das Handy langsam hin und her bewegen, bis die Wand erkannt ist. Das Bild hängt sich dann an die Stelle, auf die du schaust. Mit einem Finger verschieben, mit zwei Fingern drehen.'
+            : 'So geht’s: Kamera auf eine freie Wand richten und langsam bewegen, bis die Wand erkannt ist. Antippen setzt das Bild, ziehen verschiebt es, zwei Finger drehen.'}
+        </p>
       </div>
     </>
   );
