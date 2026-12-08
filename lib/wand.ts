@@ -109,3 +109,12 @@ export function punktFuerMotiv(slug: string): { x: number; y: number } | undefin
   }
   return best ? { x: best.x + 0.5, y: best.y + best.h / 2 } : undefined;
 }
+
+/** Stilwelt-Zonen (Spaltenbereiche) für Wandton, Namen und Mini-Karte. In u. */
+export const ZONEN = STILWELTEN.map((s, i) => ({
+  stil: s.slug,
+  name: s.name,
+  x0: i * SPALTEN_PRO_STIL * (1 + FUGE),
+  x1: (i + 1) * SPALTEN_PRO_STIL * (1 + FUGE) + FUGE,
+}));
+export const zoneBei = (xU: number) => ZONEN[Math.max(0, Math.min(ZONEN.length - 1, Math.floor(xU / (SPALTEN_PRO_STIL * (1 + FUGE)))))];

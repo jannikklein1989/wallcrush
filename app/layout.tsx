@@ -32,7 +32,11 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="de" className={`${inter.variable} ${serif.variable}`}>
+    <html lang="de" className={`${inter.variable} ${serif.variable}`} suppressHydrationWarning>
+      <head>
+        {/* Licht im Raum: gewählten Modus vor dem ersten Zeichnen setzen (kein Flackern) */}
+        <script dangerouslySetInnerHTML={{ __html: "try{var l=localStorage.getItem('wc-licht');if(l)document.documentElement.dataset.licht=l}catch(e){}" }} />
+      </head>
       <body>{children}</body>
     </html>
   );

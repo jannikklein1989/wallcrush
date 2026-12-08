@@ -8,10 +8,13 @@
  */
 import Link from 'next/link';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { MOTIVE, motivPerSlug, stilName } from '@/lib/daten';
+import { MOTIVE, aehnliche, motivPerSlug, stilName } from '@/lib/daten';
 import type { Motiv } from '@/lib/typen';
-import { KARTEN, WAND_BREITE, WAND_HOEHE, punktFuerMotiv, startpunkt, type Karte } from '@/lib/wand';
-import { Herz, Schliessen, ZielKreuz } from './Icons';
+import { KARTEN, WAND_BREITE, WAND_HOEHE, ZONEN, punktFuerMotiv, startpunkt, zoneBei, type Karte } from '@/lib/wand';
+
+// Wandton je Zone (Vorschlag): wird zu 10 % in die Wandfarbe gemischt
+const ZONEN_TON = ['#d9475f', '#4a6fa5', '#e0a23a', '#3f8f6b', '#a0522d'];
+import { Herz, Mond, Schliessen, Sonne, ZielKreuz } from './Icons';
 import MotivDetail, { bildKlein } from './MotivDetail';
 import { reduzierteBewegung, useMerkliste } from './speicher';
 
@@ -49,6 +52,10 @@ export default function Wand({ stil }: { stil?: string }) {
   const anim = useRef<number | null>(null);
   const unterdrueckeKlick = useRef(false);
   const fernVomStart = useRef(false);
+  const mkRef = useRef<HTMLDivElement>(null);
+  const mkAusschnitt = useRef<HTMLDivElement>(null);
+  const mkName = useRef<HTMLSpanElement>(null);
+  const mkTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const [bereit, setBereit] = useState(false);
   const [zeigeZumStart, setZeigeZumStart] = useState(false);
@@ -60,6 +67,44 @@ export default function Wand({ stil }: { stil?: string }) {
   const [blass, setBlass] = useState(false);
   const [sheet, setSheet] = useState(false);
   const { ids: gemerkt } = useMerkliste();
+
+  // ---------- Licht im Raum (Vorschlag) ----------
+  const [abend, setAbend] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const lies = () => {
+      const l = document.documentElement.dataset.licht;
+      setAbend(l ? l === 'abend' : mq.matches);
+    };
+    lies();
+    mq.addEventListener('change', lies);
+    return () => mq.removeEventListener('change', lies);
+  }, []);
+  const lichtUmschalten = () => {
+    const neu = abend ? 'tag' : 'abend';
+    document.documentElement.dataset.licht = neu;
+    try { localStorage.setItem('wc-licht', neu); } catch {}
+    setAbend(!abend);
+  };
+
+  // ---------- Hinweis: Wandset / AR (Vorschlag) ----------
+  const [angebot, setAngebot] = useState(false);
+  const anzahlRef = useRef(0);
+  anzahlRef.current = gemerkt.length;
+  useEffect(() => {
+    const schonGezeigt = () => { try { return !!sessionStorage.getItem('wc-angebot'); } catch { return false; } };
+    if (schonGezeigt()) return;
+    if (gemerkt.length >= 10) setAngebot(true);
+    const t = setTimeout(() => { if (anzahlRef.current >= 2 && !schonGezeigt()) setAngebot(true); }, 60000);
+    return () => clearTimeout(t);
+  }, [gemerkt.length]);
+  const angebotWeg = () => { setAngebot(false); try { sessionStorage.setItem('wc-angebot', '1'); } catch {} };
+
+  // ---------- Ähnliches wandert heran (Vorschlag) ----------
+  const [ersetzt, setErsetzt] = useState<Record<string, { motiv: Motiv; vx: number; vy: number; delay: number }>>({});
+  const vorherIds = useRef<string[] | null>(null);
+  const offenKarte = useRef<string | null>(null);
+  const heranPending = useRef<{ key: string; motiv: Motiv } | null>(null);
 
   // ---------- Verschieben ----------
   const grenzen = useCallback(() => {
@@ -76,6 +121,16 @@ export default function Wand({ stil }: { stil?: string }) {
     const y = Math.max(g.minY, Math.min(0, p.y));
     pos.current = { x, y };
     if (flaecheRef.current) flaecheRef.current.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+    const a = mkAusschnitt.current;
+    if (a) {
+      const W = WAND_BREITE * u.current, H = WAND_HOEHE * u.current;
+      a.style.left = `${(-x / W) * 100}%`;
+      a.style.top = `${(-y / H) * 100}%`;
+      a.style.width = `${Math.min(1, g.vw / W) * 100}%`;
+      a.style.height = `${Math.min(1, g.vh / H) * 100}%`;
+      const name = zoneBei((g.vw / 2 - x) / u.current).name;
+      if (mkName.current && mkName.current.textContent !== name) mkName.current.textContent = name;
+    }
     const fern = Math.hypot(x - start.current.x, y - start.current.y) > 180;
     if (fern !== fernVomStart.current) {
       fernVomStart.current = fern;
@@ -112,6 +167,13 @@ export default function Wand({ stil }: { stil?: string }) {
   };
 
   const pilleWeg = useCallback(() => setPille((p) => (p === 'an' ? 'weg' : p)), []);
+
+  // Mini-Karte kurz aufleuchten lassen
+  const zeigeKarte = useCallback(() => {
+    mkRef.current?.classList.add('sichtbar');
+    clearTimeout(mkTimer.current);
+    mkTimer.current = setTimeout(() => mkRef.current?.classList.remove('sichtbar'), 1200);
+  }, []);
 
   // ---------- Start ----------
   useLayoutEffect(() => {
@@ -196,6 +258,7 @@ export default function Wand({ stil }: { stil?: string }) {
         pilleWeg();
       }
       setze({ x: aktiv.px + dx, y: aktiv.py + dy });
+      zeigeKarte();
       aktiv.proben.push({ t: e.timeStamp, x: e.clientX, y: e.clientY });
       if (aktiv.proben.length > 6) aktiv.proben.shift();
     };
@@ -228,6 +291,7 @@ export default function Wand({ stil }: { stil?: string }) {
         const nach = setze({ x: vorher.x + vx * dt, y: vorher.y + vy * dt });
         if (nach.x !== vorher.x + vx * dt) vx = 0; // harter Halt am Rand
         if (nach.y !== vorher.y + vy * dt) vy = 0;
+        zeigeKarte();
         if (Math.hypot(vx, vy) > 0.01) anim.current = requestAnimationFrame(schritt);
         else { anim.current = null; merkePosition(); }
       };
@@ -243,6 +307,7 @@ export default function Wand({ stil }: { stil?: string }) {
       if (e.shiftKey && !dx) { dx = dy; dy = 0; }
       setze({ x: pos.current.x - dx, y: pos.current.y - dy });
       pilleWeg();
+      zeigeKarte();
     };
     const klickFang = (e: MouseEvent) => {
       if (unterdrueckeKlick.current) { e.preventDefault(); e.stopPropagation(); unterdrueckeKlick.current = false; }
@@ -268,7 +333,7 @@ export default function Wand({ stil }: { stil?: string }) {
       el.removeEventListener('scrollend', ende);
       el.removeEventListener('dragstart', dragStart);
     };
-  }, [setze, pilleWeg]);
+  }, [setze, pilleWeg, zeigeKarte]);
 
   // ---------- Tastatur ----------
   const onKeyDown = (e: React.KeyboardEvent) => {
@@ -300,7 +365,46 @@ export default function Wand({ stil }: { stil?: string }) {
     if (!viaHistory) history.pushState({ motiv: m.slug, wand: pos.current }, '', `/motiv/${m.slug}/`);
     setChip(false);
     setPille('aus');
+    offenKarte.current = key;
+    heranPending.current = null;
     setOffen({ motiv: m, key: reduzierteBewegung() ? null : key, phase: 'start' });
+  };
+
+  useEffect(() => {
+    const vorher = vorherIds.current;
+    vorherIds.current = gemerkt;
+    if (!vorher || !offen || !offenKarte.current) return;
+    const neu = gemerkt.find((id) => !vorher.includes(id));
+    const m = neu && MOTIVE.find((x) => x.id === neu);
+    if (m) heranPending.current = { key: offenKarte.current, motiv: m };
+    else if (heranPending.current && !gemerkt.includes(heranPending.current.motiv.id)) heranPending.current = null;
+  }, [gemerkt]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const lasseHeranwandern = () => {
+    const p = heranPending.current;
+    heranPending.current = null;
+    if (!p) return;
+    const k0 = KARTEN.find((k) => k.key === p.key);
+    if (!k0) return;
+    const c0 = { x: k0.x + 0.5, y: k0.y + k0.h / 2 };
+    const neue = aehnliche(p.motiv, 6).slice(0, 4);
+    const nah = KARTEN.filter((k) => k.key !== k0.key)
+      .map((k) => ({ k, d: Math.hypot(k.x + 0.5 - c0.x, k.y + k.h / 2 - c0.y) }))
+      .sort((a, b) => a.d - b.d)
+      .slice(0, 6)
+      .map((x) => x.k)
+      .filter((k) => !neue.some((m) => m.id === k.motiv.id))
+      .slice(0, neue.length);
+    const u0 = u.current;
+    setErsetzt((alt) => {
+      const n = { ...alt };
+      nah.forEach((k, i) => {
+        const dx = k.x + 0.5 - c0.x, dy = k.y + k.h / 2 - c0.y;
+        const l = Math.hypot(dx, dy) || 1;
+        n[k.key] = { motiv: neue[i], vx: (dx / l) * 1.4 * u0, vy: (dy / l) * 1.4 * u0, delay: 120 + i * 110 };
+      });
+      return n;
+    });
   };
 
   // Phase start: Flug von der Karte zum Bildplatz vorbereiten
@@ -334,6 +438,7 @@ export default function Wand({ stil }: { stil?: string }) {
       setTimeout(() => {
         setOffen(null);
         setFlug(null);
+        lasseHeranwandern();
         const k = karteEl(o.key);
         if (k) k.focus({ preventScroll: true });
         else viewRef.current?.focus({ preventScroll: true });
@@ -427,16 +532,27 @@ export default function Wand({ stil }: { stil?: string }) {
             visibility: bereit ? 'visible' : 'hidden',
           }}
         >
-          {KARTEN.map((k) => {
+          {ZONEN.map((z, i) => (
+            <div key={z.stil} className="zone" style={{ left: `calc(${z.x0 - 1} * var(--u))`, width: `calc(${z.x1 - z.x0 + 2} * var(--u))`, ['--zt' as string]: ZONEN_TON[i] }} />
+          ))}
+          {ZONEN.flatMap((z) => [0.35, WAND_HOEHE * 0.5].map((y) => (
+            <span key={`${z.stil}-${y}`} className="zone-name" aria-hidden="true" style={{ left: `calc(${(z.x0 + z.x1) / 2} * var(--u))`, top: `calc(${y} * var(--u))` }}>{z.name}</span>
+          )))}
+          {KARTEN.map((k0) => {
+            const e = ersetzt[k0.key];
+            const k = e ? { ...k0, motiv: e.motiv, h: e.motiv.h / e.motiv.w } : k0;
             const versteckt = offen?.key === k.key && (offen.phase !== 'schliesst' || !!flug);
             return (
               <a
-                key={k.key}
+                key={k.key + k.motiv.id}
                 data-key={k.key}
                 href={`/motiv/${k.motiv.slug}/`}
                 aria-label={`${k.motiv.titel}, ${stilName(k.motiv.stil)}`}
-                className={`karte${gedimmt && k.motiv.stil !== stil ? ' gedimmt' : ''}${versteckt ? ' versteckt' : ''}`}
-                style={{ left: `calc(${k.x} * var(--u))`, top: `calc(${k.y} * var(--u))`, height: `calc(${k.h} * var(--u))` }}
+                className={`karte${gedimmt && k.motiv.stil !== stil ? ' gedimmt' : ''}${versteckt ? ' versteckt' : ''}${e ? ' heran' : ''}`}
+                style={{
+                  left: `calc(${k.x} * var(--u))`, top: `calc(${k.y} * var(--u))`, height: `calc(${k.h} * var(--u))`,
+                  ...(e ? { ['--vx' as string]: `${e.vx}px`, ['--vy' as string]: `${e.vy}px`, animationDelay: `${e.delay}ms` } : {}),
+                }}
                 draggable={false}
                 onPointerMove={hover}
                 onFocus={() => karteFokus(k)}
@@ -457,10 +573,26 @@ export default function Wand({ stil }: { stil?: string }) {
         <img src="/logo/kombi.svg" alt="" width={1034} height={116} />
       </Link>
 
-      <button className="merk-knopf glas" onClick={() => setSheet(true)} aria-label={`Merkliste, ${gemerkt.length} gemerkt`}>
-        <Herz size={20} voll={gemerkt.length > 0} />
-        {gemerkt.length > 0 && <span>{gemerkt.length}</span>}
-      </button>
+      <div className="licht-schein" aria-hidden="true" />
+      <div className="kopf-rechts">
+        <button className="merk-knopf glas" onClick={lichtUmschalten} aria-label={`Licht im Raum: ${abend ? 'Abend' : 'Tag'}. Umschalten`} title="Licht im Raum">
+          {abend ? <Mond size={20} /> : <Sonne size={20} />}
+        </button>
+        <button className="merk-knopf glas" onClick={() => setSheet(true)} aria-label={`Merkliste, ${gemerkt.length} gemerkt`}>
+          <Herz size={20} voll={gemerkt.length > 0} />
+          {gemerkt.length > 0 && <span>{gemerkt.length}</span>}
+        </button>
+      </div>
+
+      <div ref={mkRef} className="minikarte glas" aria-hidden="true">
+        <div className="mk-feld" style={{ aspectRatio: `${WAND_BREITE} / ${WAND_HOEHE}` }}>
+          {ZONEN.map((z, i) => (
+            <div key={z.stil} className="mk-zone" style={{ left: `${(z.x0 / WAND_BREITE) * 100}%`, width: `${((z.x1 - z.x0) / WAND_BREITE) * 100}%`, background: `color-mix(in srgb, var(--wand) 55%, ${ZONEN_TON[i]})` }} />
+          ))}
+          <div ref={mkAusschnitt} className="mk-ausschnitt" />
+        </div>
+        <span ref={mkName} className="mk-name" />
+      </div>
 
       {chip && stilwelt && (
         <div className="stil-chip glas">
@@ -477,6 +609,16 @@ export default function Wand({ stil }: { stil?: string }) {
         </button>
       )}
       <Link href="/impressum/" className="recht-link glas">Impressum</Link>
+
+      {angebot && !offen && !sheet && (
+        <div className="angebot" role="status">
+          <p>Aus deinen Favoriten ein Wandset bauen oder an deiner Wand in AR ansehen?</p>
+          <div className="zeile">
+            <Link href="/wandset/" onClick={angebotWeg}>Wandset bauen</Link>
+            <button onClick={angebotWeg}>Später</button>
+          </div>
+        </div>
+      )}
 
       {offen && (
         <div
