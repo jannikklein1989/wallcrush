@@ -1,0 +1,143 @@
+'use client';
+import Link from 'next/link';
+import { forwardRef } from 'react';
+import { aehnliche, stilName } from '@/lib/daten';
+import type { Motiv } from '@/lib/typen';
+import { Extern, Herz, Teilen, Zurueck } from './Icons';
+import { useMerkliste, zeigeToast } from './speicher';
+
+type Props = {
+  motiv: Motiv;
+  /** Im Overlay: schließt zur Wand. Ohne: Link auf die Wand. */
+  onZurueck?: () => void;
+  /** Im Overlay: tauscht das Motiv in der offenen Ansicht. Ohne: normaler Link. */
+  onWechsel?: (m: Motiv) => void;
+  bildVersteckt?: boolean;
+  blass?: boolean;
+};
+
+export const bildGross = (m: Motiv) => `/motive/gross/${m.id}.webp`;
+export const bildKlein = (m: Motiv) => `/motive/klein/${m.id}.webp`;
+
+async function teilen(m: Motiv) {
+  const url = `${location.origin}/motiv/${m.slug}/`;
+  const kurz = `${location.host}/motiv/${m.slug}`;
+  if (navigator.share) {
+    try {
+      await navigator.share({ title: `${m.titel} · Wallcrush`, url });
+      return;
+    } catch (e) {
+      if ((e as Error).name === 'AbortError') return;
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(url);
+    zeigeToast(`Link kopiert: ${kurz}`);
+  } catch {
+    zeigeToast(kurz, 4000);
+  }
+}
+
+const MotivDetail = forwardRef<HTMLImageElement, Props>(function MotivDetail(
+  { motiv: m, onZurueck, onWechsel, bildVersteckt, blass },
+  bildRef,
+) {
+  const { istGemerkt, umschalten } = useMerkliste();
+  const gemerkt = istGemerkt(m.id);
+  const liste = aehnliche(m);
+
+  return (
+    <div className="detail">
+      <header className="detail-kopf">
+        {onZurueck ? (
+          <button className="icon-knopf ohne-rand" aria-label="Zurück zur Wand" onClick={onZurueck} data-autofokus>
+            <Zurueck />
+          </button>
+        ) : (
+          <Link className="icon-knopf ohne-rand" aria-label="Zurück zur Wand" href={`/?motiv=${m.slug}`}>
+            <Zurueck />
+          </Link>
+        )}
+        <span className="url">wallcrush.de/motiv/{m.slug}</span>
+        <span />
+      </header>
+
+      <div className={`detail-raster wechsel${blass ? ' blass' : ''}`}>
+        <div className="detail-bild-wrap">
+          <img
+            ref={bildRef}
+            className={`detail-bild${bildVersteckt ? ' versteckt' : ''}`}
+            src={bildGross(m)}
+            width={m.w}
+            height={m.h}
+            alt={m.alt}
+            style={{ ['--r' as string]: m.w / m.h, backgroundImage: `url(${bildKlein(m)})` }}
+          />
+        </div>
+
+        <div className="detail-text">
+          <h1 className="detail-titel">{m.titel}</h1>
+          <p className="meta">
+            {stilName(m.stil)} · {m.format} · Beispielmotiv
+          </p>
+
+          <div className="aktionen">
+            <a
+              className="haendler"
+              href="#demo-haendler"
+              rel="sponsored noopener"
+              onClick={(e) => {
+                e.preventDefault();
+                zeigeToast('Demo-Link: Hier geht es später zum Händler.', 3000);
+              }}
+            >
+              Zum Händler <Extern size={18} />
+            </a>
+            <button
+              className="icon-knopf"
+              aria-label="Merken"
+              aria-pressed={gemerkt}
+              onClick={() => zeigeToast(umschalten(m.id) ? 'Gemerkt' : 'Aus der Merkliste entfernt')}
+            >
+              <Herz voll={gemerkt} />
+            </button>
+            <button className="icon-knopf" aria-label="Teilen" onClick={() => teilen(m)}>
+              <Teilen />
+            </button>
+          </div>
+          <p className="anzeige">Anzeige · Demo-Link, noch kein echtes Angebot</p>
+          <div className="ar-platz" aria-hidden="true" />
+
+          <section className="aehnlich" aria-labelledby="aehnlich-titel">
+            <h2 id="aehnlich-titel">Visuell ähnlich</h2>
+            <p className="meta">Vorerst aus derselben und benachbarten Stilwelten</p>
+            <div className="aehnlich-raster">
+              {liste.map((a) => (
+                <Link
+                  key={a.id}
+                  href={`/motiv/${a.slug}/`}
+                  aria-label={`${a.titel}, ${stilName(a.stil)}`}
+                  onClick={(e) => {
+                    if (onWechsel) {
+                      e.preventDefault();
+                      onWechsel(a);
+                    }
+                  }}
+                >
+                  <img src={bildKlein(a)} alt="" width={a.w} height={a.h} loading="lazy" style={{ aspectRatio: `${a.w} / ${a.h}` }} />
+                </Link>
+              ))}
+            </div>
+          </section>
+
+          <footer className="detail-fuss">
+            <Link href="/impressum/">Impressum</Link>
+            <Link href="/datenschutz/">Datenschutz</Link>
+          </footer>
+        </div>
+      </div>
+    </div>
+  );
+});
+
+export default MotivDetail;
