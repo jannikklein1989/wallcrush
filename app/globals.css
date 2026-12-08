@@ -177,7 +177,9 @@ button { font: inherit; color: inherit; }
 .folie-rahmen .gerahmt { width: 72%; }
 .gerahmt.rahmen-eiche { background: repeating-linear-gradient(90deg, rgba(60,35,15,.18) 0 1px, transparent 1px 5px), #9a6b42; }
 .folie-raum { container-type: size; background: #d8d0c4; }
-.raum-buehne { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: max(100cqw, 80cqh); aspect-ratio: 4 / 5; }
+.raum-buehne { --z: 1; position: absolute; left: 0; top: 0; transform-origin: 0 0; width: max(100cqw, 80cqh); aspect-ratio: 4 / 5; transition: transform .45s cubic-bezier(.2,.7,.2,1); }
+.folie-raum.pinch .raum-buehne { transition: none; }
+.folie-raum { touch-action: pan-x; }
 .raum-foto { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .raum-bild { position: absolute; transform: translateX(-50%); }
 .raum-bild .gerahmt { width: calc(100% - 6.4%); padding: 3.2%; box-shadow: 1px 2px 2px rgba(40,25,10,.22), 4px 10px 18px -6px rgba(40,25,10,.38); }
@@ -185,7 +187,7 @@ button { font: inherit; color: inherit; }
 .raum-bild .gerahmt::before { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none; background: linear-gradient(100deg, rgba(255,245,225,.10), rgba(60,40,20,.16)); }
 .raum-bild .gerahmt img { filter: saturate(.92) brightness(.95); }
 .raum-wechsel { position: absolute; z-index: 2; right: 8px; top: 8px; border: 0; border-radius: 999px; padding: 6px 10px; background: rgba(255,255,255,.82); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); font: 500 11px/14px var(--mono); text-transform: uppercase; letter-spacing: .06em; color: #1d1c1b; cursor: pointer; }
-.raum-mass { position: absolute; z-index: 1; left: 10px; bottom: 8px; font: 500 11px/16px var(--mono); color: rgba(255,255,255,.92); text-shadow: 0 1px 2px rgba(0,0,0,.35); }
+.raum-mass { position: absolute; z-index: 1; left: 10px; bottom: 44px; font: 500 11px/16px var(--mono); color: rgba(255,255,255,.92); text-shadow: 0 1px 2px rgba(0,0,0,.35); }
 .galerie-steuerung { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; min-height: 32px; flex-wrap: wrap; }
 .galerie-tabs { display: flex; gap: 4px; }
 .galerie-tabs button { border: 0; background: none; padding: 6px 8px; border-radius: 999px; font: 500 12px/16px var(--mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--tinte-2); cursor: pointer; }
@@ -421,10 +423,11 @@ body, .wand-viewport, .karte, .zone { transition: background-color 600ms ease, b
 
 /* Galeriewand im Raum (erster Vorschlag): Begleitmotive mit dezentem Puls */
 .raum-bild.begleiter { display: block; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.raum-bild.begleiter .puls { position: absolute; top: -5px; right: -5px; width: 12px; height: 12px; border-radius: 999px; background: var(--aktion); box-shadow: 0 0 0 2px #fff; z-index: 2; }
-.raum-bild.begleiter .puls::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: var(--aktion); animation: wc-puls 1.8s ease-out infinite; }
+.raum-bild.begleiter .puls { position: absolute; top: calc(-5px / var(--z)); right: calc(-5px / var(--z)); width: calc(10px / var(--z)); height: calc(10px / var(--z)); border-radius: 999px; background: var(--aktion); box-shadow: 0 0 0 calc(2px / var(--z)) #fff; z-index: 2; }
+.raum-bild.begleiter .puls::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: var(--aktion); animation: wc-puls 1.8s ease-out infinite; animation-delay: var(--d, 0s); }
 @keyframes wc-puls { 0% { transform: scale(1); opacity: .7; } 100% { transform: scale(3.2); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .raum-bild.begleiter .puls::after { animation: none; } }
+.raum-zoom { position: absolute; z-index: 2; right: 8px; top: 44px; width: 34px; height: 34px; display: grid; place-items: center; border: 0; border-radius: 999px; padding: 0; background: rgba(255,255,255,.82); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); font: 500 11px/14px var(--mono); text-transform: uppercase; letter-spacing: .06em; color: #1d1c1b; cursor: pointer; }
 .raum-galerie-schalter { position: absolute; z-index: 2; right: 8px; bottom: 8px; border: 0; border-radius: 999px; padding: 6px 10px; background: rgba(255,255,255,.82); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); font: 500 11px/14px var(--mono); text-transform: uppercase; letter-spacing: .06em; color: #1d1c1b; cursor: pointer; }
 .xr-hud { position: absolute; left: 8px; right: 8px; top: 76px; padding: 6px 8px; border-radius: 8px; background: rgba(0,0,0,.6); color: #9f9; font: 11px/15px var(--mono); pointer-events: none; }
 

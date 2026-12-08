@@ -24,8 +24,20 @@ function Gerahmt({ m, rahmen, klasse = '' }: { m: Motiv; rahmen: RahmenId; klass
   );
 }
 
-const BEGLEIT_KANTE_CM = 40;
-const LUECKE_CM = 10;
+// Galeriewand (erster Vorschlag): bis zu 4 Begleiter in zwei Spalten links/rechts (Salonhängung), echte Größen
+const BEGLEIT_MAX_BREITE_CM = 32;
+const BEGLEIT_MIN_HOEHE_CM = 24;
+const LUECKE_CM = 7;
+// Sichtfenster: Anteil der Folienbreite, den Bild bzw. Galeriewand im Startzoom einnehmen
+const ANTEIL_EINZEL = 0.46;
+const ANTEIL_GALERIE = 0.92;
+const ZIEL_Y = 0.42; // Bildmitte sitzt leicht über der Mitte, damit die Sofalehne angeschnitten sichtbar bleibt
+const ZOOM_MAX = 4;
+
+function passIn(m: Motiv, maxB: number, maxH: number) {
+  const br = m.w / m.h;
+  return br >= maxB / maxH ? { w: maxB, h: maxB / br } : { w: maxH * br, h: maxH };
+}
 
 const MotivGalerie = forwardRef<HTMLImageElement, { motiv: Motiv; bildVersteckt?: boolean; onWechsel?: (m: Motiv) => void }>(function MotivGalerie({ motiv: m, bildVersteckt, onWechsel }, bildRef) {
   const [index, setIndex] = useState(0);
@@ -54,20 +66,82 @@ const MotivGalerie = forwardRef<HTMLImageElement, { motiv: Motiv; bildVersteckt?
 
   // Größe im Raum: lange Kante BILD_KANTE_CM, umgerechnet auf Bühnenbreite
   const wCm = r >= 1 ? BILD_KANTE_CM : BILD_KANTE_CM * r;
-  const raumBreite = (wCm / raum.wandBreiteCm) * 100;
   const hCm = r >= 1 ? BILD_KANTE_CM / r : BILD_KANTE_CM;
-  // Galeriewand (erster Vorschlag): 2 passende Motive links und rechts, mittig zur Bildmitte, antippbar
   const hx = 100 / raum.wandBreiteCm; // % der Bühnenbreite pro cm
   const hy = 100 / (raum.wandBreiteCm * 1.25); // % der Bühnenhöhe pro cm (Bühne 4:5)
-  const mitteY = 100 - raum.unterkanteY + (hCm / 2) * hy;
-  const begleiter = aehnliche(m).slice(0, 2).map((b, i) => {
-    const br = b.w / b.h;
-    const bw = br >= 1 ? BEGLEIT_KANTE_CM : BEGLEIT_KANTE_CM * br;
-    const bh = br >= 1 ? BEGLEIT_KANTE_CM / br : BEGLEIT_KANTE_CM;
-    const seite = i === 0 ? -1 : 1;
-    return { b, left: raum.mitteX + seite * (wCm / 2 + LUECKE_CM + bw / 2) * hx, bottom: mitteY - (bh / 2) * hy, width: bw * hx };
-  });
+  const raumBreite = wCm * hx;
+  const mitteYvonUnten = 100 - raum.unterkanteY + (hCm / 2) * hy; // Bildmitte in % von unten
   const [galerie, setGalerie] = useState(true);
+
+  // Begleiter: Spalte links (0,1) und rechts (2,3), je zwei übereinander, mittig zur Bildmitte
+  const boxH = Math.max((hCm - LUECKE_CM) / 2, BEGLEIT_MIN_HOEHE_CM);
+  const begl = aehnliche(m).slice(0, 4).map((b) => ({ b, ...passIn(b, BEGLEIT_MAX_BREITE_CM, boxH) }));
+  const spalten = [begl.slice(0, 2), begl.slice(2, 4)];
+  const spaltenB = spalten.map((sp) => Math.max(0, ...sp.map((x) => x.w)));
+  const begleiter = spalten.flatMap((sp, si) => {
+    const seite = si === 0 ? -1 : 1;
+    const xMitte = seite * (wCm / 2 + LUECKE_CM + spaltenB[si] / 2); // cm relativ zur Bildmitte
+    const gesamtH = sp.reduce((s, x) => s + x.h, 0) + LUECKE_CM * (sp.length - 1);
+    let oben = gesamtH / 2; // cm über der Bildmitte
+    return sp.map((x) => {
+      const bottomCm = oben - x.h; // Unterkante relativ zur Bildmitte
+      oben -= x.h + LUECKE_CM;
+      return { b: x.b, left: raum.mitteX + xMitte * hx, bottom: mitteYvonUnten + bottomCm * hy, width: x.w * hx };
+    });
+  });
+  const galerieBreiteCm = wCm + spaltenB.reduce((s, w) => s + (w ? LUECKE_CM + w : 0), 0);
+
+  // Kamera-Ausschnitt: nur gezoomt, Maßstab bleibt echt. Startzoom so, dass das Motiv im Fokus steht.
+  const folie = useRef<HTMLDivElement>(null);
+  const [fl, setFl] = useState({ w: 0, h: 0 });
+  useEffect(() => {
+    const el = folie.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setFl({ w: el.clientWidth, h: el.clientHeight }));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const buehneB = Math.max(fl.w, fl.h * 0.8);
+  const zielCm = galerie ? galerieBreiteCm / ANTEIL_GALERIE : wCm / ANTEIL_EINZEL;
+  const startZoom = buehneB ? Math.min(ZOOM_MAX, Math.max(1, (fl.w * raum.wandBreiteCm) / (buehneB * zielCm))) : 1;
+  const [zoom, setZoom] = useState<number | null>(null); // null = Startzoom
+  useEffect(() => setZoom(null), [m.id, galerie, raumNr]);
+  const z = zoom ?? startZoom;
+  const fx = raum.mitteX / 100;
+  const fy = 1 - mitteYvonUnten / 100;
+  const sw = buehneB * z;
+  const sh = sw * 1.25;
+  const tx = Math.min(0, Math.max(fl.w - sw, fl.w / 2 - fx * sw));
+  const ty = Math.min(0, Math.max(fl.h - sh, fl.h * ZIEL_Y - fy * sh));
+  const herangezoomt = z > 1.05;
+
+  // Pinch-Zoom mit zwei Fingern (ein Finger wischt weiter durch die Galerie)
+  const pinch = useRef<{ d: number; z: number } | null>(null);
+  useEffect(() => {
+    const el = folie.current;
+    if (!el) return;
+    const abstand = (t: TouchList) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+    const start = (e: TouchEvent) => { if (e.touches.length === 2) { pinch.current = { d: abstand(e.touches), z: zRef.current }; el.classList.add('pinch'); } };
+    const bewegen = (e: TouchEvent) => {
+      if (e.touches.length !== 2 || !pinch.current) return;
+      e.preventDefault();
+      const nz = Math.min(ZOOM_MAX, Math.max(1, pinch.current.z * (abstand(e.touches) / pinch.current.d)));
+      setZoom(nz);
+    };
+    const ende = (e: TouchEvent) => { if (e.touches.length < 2) { pinch.current = null; el.classList.remove('pinch'); } };
+    el.addEventListener('touchstart', start, { passive: true });
+    el.addEventListener('touchmove', bewegen, { passive: false });
+    el.addEventListener('touchend', ende);
+    el.addEventListener('touchcancel', ende);
+    return () => {
+      el.removeEventListener('touchstart', start);
+      el.removeEventListener('touchmove', bewegen);
+      el.removeEventListener('touchend', ende);
+      el.removeEventListener('touchcancel', ende);
+    };
+  }, []);
+  const zRef = useRef(z);
+  zRef.current = z;
 
   return (
     <div className="galerie" style={{ ['--r' as string]: r }}>
@@ -86,10 +160,10 @@ const MotivGalerie = forwardRef<HTMLImageElement, { motiv: Motiv; bildVersteckt?
         <div className="galerie-folie folie-rahmen" aria-label={`Mit Rahmen, ${RAHMEN.find((x) => x.id === rahmen)?.name}`}>
           <Gerahmt m={m} rahmen={rahmen} />
         </div>
-        <div className="galerie-folie folie-raum" aria-label={`Im Raum: ${raum.name}`}>
-          <div className="raum-buehne">
+        <div className="galerie-folie folie-raum" ref={folie} aria-label={`Im Raum: ${raum.name}`}>
+          <div className="raum-buehne" style={{ width: buehneB || undefined, transform: `translate(${tx}px, ${ty}px) scale(${z})`, ['--z' as string]: z }}>
             <img className="raum-foto" src={raum.foto} alt="" loading="lazy" />
-            {galerie && begleiter.map(({ b, left, bottom, width }) => (
+            {galerie && begleiter.map(({ b, left, bottom, width }, i) => (
               <Link
                 key={b.id}
                 href={`/motiv/${b.slug}/`}
@@ -99,20 +173,23 @@ const MotivGalerie = forwardRef<HTMLImageElement, { motiv: Motiv; bildVersteckt?
                 onClick={(ev) => { if (onWechsel) { ev.preventDefault(); onWechsel(b); } }}
               >
                 <Gerahmt m={b} rahmen={rahmen} klasse="im-raum" />
-                <span className="puls" aria-hidden="true" />
+                <span className="puls" aria-hidden="true" style={{ ['--d' as string]: `${i * 0.45}s` }} />
               </Link>
             ))}
-            <div className="raum-bild" style={{ left: `${raum.mitteX}%`, bottom: `${100 - raum.unterkanteY}%`, width: `${raumBreite}%` }}>
+            <div className="raum-bild haupt" style={{ left: `${raum.mitteX}%`, bottom: `${100 - raum.unterkanteY}%`, width: `${raumBreite}%` }}>
               <Gerahmt m={m} rahmen={rahmen} klasse="im-raum" />
             </div>
           </div>
           <button className="raum-wechsel" onClick={() => setRaumNr((n) => (n + 1) % RAEUME.length)} aria-label="Anderen Raum zeigen">
             {raum.name} ↻
           </button>
+          <button className="raum-zoom" onClick={() => setZoom(herangezoomt ? 1 : null)} aria-label={herangezoomt ? 'Ganzen Raum zeigen' : 'Näher ran'}>
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" strokeWidth="2.6" /><path d="M15.5 15.5 21 21" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" /><path d={herangezoomt ? 'M7.5 10.5h6' : 'M7.5 10.5h6M10.5 7.5v6'} stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" /></svg>
+          </button>
           <button className="raum-galerie-schalter" aria-pressed={galerie} onClick={() => setGalerie((g) => !g)}>
             {galerie ? 'Nur dieses Bild' : 'Als Galeriewand'}
           </button>
-          <span className="raum-mass">{Math.round(wCm)} × {Math.round(r >= 1 ? BILD_KANTE_CM / r : BILD_KANTE_CM)} cm</span>
+          <span className="raum-mass">{Math.round(wCm)} × {Math.round(hCm)} cm · echte Größe</span>
         </div>
       </div>
 
