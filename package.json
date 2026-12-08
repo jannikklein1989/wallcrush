@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "npx serve out"
+    "start": "npx serve out",
+    "prebuild": "node scripts/ar-glbs.mjs"
   },
   "dependencies": {
     "@google/model-viewer": "^4.4.0",
@@ -20,6 +21,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@types/three": "^0.183.1",
+    "sharp": "^0.35.6",
     "typescript": "^5"
   }
 }

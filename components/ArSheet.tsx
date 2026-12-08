@@ -93,11 +93,16 @@ export default function ArSheet({ onSchliessen, einzelbilder, wandset, startModu
       tafeln = [{ bild: bildGross(motiv), x: 0, y: 0, w, h }];
     }
     let iosUrl: string | null = null;
-    baueGlb(tafeln, rahmen).then((b) => {
-      if (!aktiv) return;
-      url = URL.createObjectURL(b);
-      setSrc(url);
-    });
+    if (modus === 'set' && wandset) {
+      baueGlb(tafeln, rahmen).then((b) => {
+        if (!aktiv) return;
+        url = URL.createObjectURL(b);
+        setSrc(url);
+      });
+    } else {
+      // Einzelbild: vorab erzeugtes GLB (scripts/ar-glbs.mjs). Echte URL, damit auch Android Scene Viewer es lesen kann.
+      setSrc(`/ar/${motiv.id}-${kante}-${rahmen}.glb`);
+    }
     // iOS: eigenes USDZ mit Wand-Verankerung
     if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
       setIosSrc(null);
@@ -161,7 +166,7 @@ export default function ArSheet({ onSchliessen, einzelbilder, wandset, startModu
               src={src}
               alt="3D-Vorschau in echter Größe"
               ar=""
-              ar-modes="webxr quick-look"
+              ar-modes={modus === 'set' ? 'webxr quick-look' : 'webxr scene-viewer quick-look'}
               ios-src={iosSrc ?? undefined}
               ar-placement="wall"
               ar-scale="fixed"
@@ -219,7 +224,9 @@ export default function ArSheet({ onSchliessen, einzelbilder, wandset, startModu
             <span>
               {istIos
                 ? 'Bitte in Safari öffnen. AR mit Quick Look braucht iOS 12 oder neuer.'
-                : 'Bitte in Chrome öffnen und „Google Play-Dienste für AR“ im Play Store installieren oder aktualisieren. Danach die Seite neu laden.'}
+                : modus === 'set'
+                  ? 'Das Wandset braucht Chrome und „Google Play-Dienste für AR“ (Play Store). Einzelbilder gehen auch ohne: oben auf „Einzeln“ tippen.'
+                  : 'Bitte in Chrome öffnen und „Google Play-Dienste für AR“ im Play Store installieren oder aktualisieren. Danach die Seite neu laden.'}
             </span>
           </div>
         )}

@@ -176,16 +176,15 @@ button { font: inherit; color: inherit; }
 .gerahmt::after { content: ''; position: absolute; inset: 3.2%; box-shadow: inset 0 2px 5px rgba(0,0,0,.35); pointer-events: none; }
 .folie-rahmen .gerahmt { width: 72%; }
 .gerahmt.rahmen-eiche { background: repeating-linear-gradient(90deg, rgba(60,35,15,.18) 0 1px, transparent 1px 5px), #9a6b42; }
-.folie-raum { place-items: stretch; background: linear-gradient(to bottom, #ece6dc 0 78%, #b48a62 78% 100%); }
-.folie-raum::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, rgba(255,248,235,.22), rgba(0,0,0,.10)); pointer-events: none; }
-.raum-buehne { position: relative; height: 100%; aspect-ratio: 4 / 5; margin: 0 auto; max-width: none; justify-self: center; }
-.raum-moebel { position: absolute; left: 18%; right: 18%; bottom: 22%; height: 14%; background: linear-gradient(#c9a77c, #b38f64); border-radius: 2px; box-shadow: 0 8px 14px -6px rgba(0,0,0,.35); }
-.raum-moebel::before, .raum-moebel::after { content: ''; position: absolute; bottom: -9%; width: 3%; height: 10%; background: #6b4a2c; }
-.raum-moebel::before { left: 6%; } .raum-moebel::after { right: 6%; }
-.raum-moebel .vase { position: absolute; bottom: 100%; left: 12%; width: 9%; height: 70%; border-radius: 40% 40% 20% 20%; background: #e9e2d4; box-shadow: inset -4px 0 6px rgba(0,0,0,.12); }
-.raum-moebel .buecher { position: absolute; bottom: 100%; right: 14%; width: 20%; height: 18%; background: linear-gradient(#3f5a4a 0 33%, #d9b44a 33% 66%, #a24b3a 66%); }
+.folie-raum { container-type: size; background: #d8d0c4; }
+.raum-buehne { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: max(100cqw, 80cqh); aspect-ratio: 4 / 5; }
+.raum-foto { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .raum-bild { position: absolute; transform: translateX(-50%); }
-.raum-bild .gerahmt { width: calc(100% - 6.4%); padding: 3.2%; box-shadow: 0 2px 3px rgba(0,0,0,.2), 0 14px 22px -10px rgba(0,0,0,.4); }
+.raum-bild .gerahmt { width: calc(100% - 6.4%); padding: 3.2%; box-shadow: 1px 2px 2px rgba(40,25,10,.22), 4px 10px 18px -6px rgba(40,25,10,.38); }
+/* Licht im Foto kommt von links: Motiv leicht abdunkeln und links aufhellen, damit es nicht „draufgeklebt“ wirkt */
+.raum-bild .gerahmt::before { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none; background: linear-gradient(100deg, rgba(255,245,225,.10), rgba(60,40,20,.16)); }
+.raum-bild .gerahmt img { filter: saturate(.92) brightness(.95); }
+.raum-wechsel { position: absolute; z-index: 2; right: 8px; top: 8px; border: 0; border-radius: 999px; padding: 6px 10px; background: rgba(255,255,255,.82); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); font: 500 11px/14px var(--mono); text-transform: uppercase; letter-spacing: .06em; color: #1d1c1b; cursor: pointer; }
 .raum-mass { position: absolute; z-index: 1; left: 10px; bottom: 8px; font: 500 11px/16px var(--mono); color: rgba(255,255,255,.92); text-shadow: 0 1px 2px rgba(0,0,0,.35); }
 .galerie-steuerung { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; min-height: 32px; flex-wrap: wrap; }
 .galerie-tabs { display: flex; gap: 4px; }

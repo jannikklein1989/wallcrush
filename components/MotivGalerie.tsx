@@ -6,7 +6,7 @@
  */
 import { forwardRef, useEffect, useRef, useState } from 'react';
 import { RAHMEN, type RahmenId } from '@/lib/ar-modell';
-import { BILD_KANTE_CM, RAEUME } from '@/lib/raeume';
+import { BILD_KANTE_CM, RAEUME, startRaum } from '@/lib/raeume';
 import type { Motiv } from '@/lib/typen';
 
 const bildGross = (m: Motiv) => `/motive/gross/${m.id}.webp`;
@@ -27,14 +27,15 @@ const MotivGalerie = forwardRef<HTMLImageElement, { motiv: Motiv; bildVersteckt?
   const [rahmen, setRahmen] = useState<RahmenId>('schwarz');
   const leiste = useRef<HTMLDivElement>(null);
   const r = m.w / m.h;
-  const raum = RAEUME[0];
+  const [raumNr, setRaumNr] = useState(() => startRaum(m.id));
+  const raum = RAEUME[raumNr];
 
   useEffect(() => {
     const g = localStorage.getItem('wc-rahmen');
     if (g && g !== 'ohne' && RAHMEN.some((x) => x.id === g)) setRahmen(g as RahmenId);
   }, []);
   // Neues Motiv: zurück auf Bild 1
-  useEffect(() => { leiste.current?.scrollTo({ left: 0 }); setIndex(0); }, [m.id]);
+  useEffect(() => { leiste.current?.scrollTo({ left: 0 }); setIndex(0); setRaumNr(startRaum(m.id)); }, [m.id]);
 
   const waehle = (id: RahmenId) => { setRahmen(id); try { localStorage.setItem('wc-rahmen', id); } catch {} };
   const geheZu = (i: number) => {
@@ -67,14 +68,17 @@ const MotivGalerie = forwardRef<HTMLImageElement, { motiv: Motiv; bildVersteckt?
         <div className="galerie-folie folie-rahmen" aria-label={`Mit Rahmen, ${RAHMEN.find((x) => x.id === rahmen)?.name}`}>
           <Gerahmt m={m} rahmen={rahmen} />
         </div>
-        <div className="galerie-folie folie-raum" aria-label="Im Raum, Beispiel">
+        <div className="galerie-folie folie-raum" aria-label={`Im Raum: ${raum.name}`}>
           <div className="raum-buehne">
-            <div className="raum-moebel" aria-hidden="true"><span className="vase" /><span className="buecher" /></div>
+            <img className="raum-foto" src={raum.foto} alt="" loading="lazy" />
             <div className="raum-bild" style={{ left: `${raum.mitteX}%`, bottom: `${100 - raum.unterkanteY}%`, width: `${raumBreite}%` }}>
               <Gerahmt m={m} rahmen={rahmen} klasse="im-raum" />
             </div>
           </div>
-          <span className="raum-mass">{Math.round(wCm)} × {Math.round(r >= 1 ? BILD_KANTE_CM / r : BILD_KANTE_CM)} cm · Platzhalter-Raum</span>
+          <button className="raum-wechsel" onClick={() => setRaumNr((n) => (n + 1) % RAEUME.length)} aria-label="Anderen Raum zeigen">
+            {raum.name} ↻
+          </button>
+          <span className="raum-mass">{Math.round(wCm)} × {Math.round(r >= 1 ? BILD_KANTE_CM / r : BILD_KANTE_CM)} cm</span>
         </div>
       </div>
 
