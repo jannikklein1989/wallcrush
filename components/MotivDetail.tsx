@@ -81,7 +81,7 @@ const MotivDetail = forwardRef<HTMLImageElement, Props>(function MotivDetail(
 
       <div className={`detail-raster wechsel${blass ? ' blass' : ''}`}>
         <div className="detail-bild-wrap">
-          <MotivGalerie ref={bildRef} motiv={m} bildVersteckt={bildVersteckt} />
+          <MotivGalerie ref={bildRef} motiv={m} bildVersteckt={bildVersteckt} onWechsel={onWechsel} />
         </div>
 
         <div className="detail-text">

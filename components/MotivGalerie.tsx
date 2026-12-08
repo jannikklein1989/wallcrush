@@ -8,6 +8,8 @@ import { forwardRef, useEffect, useRef, useState } from 'react';
 import { RAHMEN, type RahmenId } from '@/lib/ar-modell';
 import { BILD_KANTE_CM, RAEUME, startRaum } from '@/lib/raeume';
 import type { Motiv } from '@/lib/typen';
+import Link from 'next/link';
+import { aehnliche } from '@/lib/daten';
 
 const bildGross = (m: Motiv) => `/motive/gross/${m.id}.webp`;
 const bildKlein = (m: Motiv) => `/motive/klein/${m.id}.webp`;
@@ -22,7 +24,10 @@ function Gerahmt({ m, rahmen, klasse = '' }: { m: Motiv; rahmen: RahmenId; klass
   );
 }
 
-const MotivGalerie = forwardRef<HTMLImageElement, { motiv: Motiv; bildVersteckt?: boolean }>(function MotivGalerie({ motiv: m, bildVersteckt }, bildRef) {
+const BEGLEIT_KANTE_CM = 40;
+const LUECKE_CM = 10;
+
+const MotivGalerie = forwardRef<HTMLImageElement, { motiv: Motiv; bildVersteckt?: boolean; onWechsel?: (m: Motiv) => void }>(function MotivGalerie({ motiv: m, bildVersteckt, onWechsel }, bildRef) {
   const [index, setIndex] = useState(0);
   const [rahmen, setRahmen] = useState<RahmenId>('schwarz');
   const leiste = useRef<HTMLDivElement>(null);
@@ -50,6 +55,19 @@ const MotivGalerie = forwardRef<HTMLImageElement, { motiv: Motiv; bildVersteckt?
   // Größe im Raum: lange Kante BILD_KANTE_CM, umgerechnet auf Bühnenbreite
   const wCm = r >= 1 ? BILD_KANTE_CM : BILD_KANTE_CM * r;
   const raumBreite = (wCm / raum.wandBreiteCm) * 100;
+  const hCm = r >= 1 ? BILD_KANTE_CM / r : BILD_KANTE_CM;
+  // Galeriewand (erster Vorschlag): 2 passende Motive links und rechts, mittig zur Bildmitte, antippbar
+  const hx = 100 / raum.wandBreiteCm; // % der Bühnenbreite pro cm
+  const hy = 100 / (raum.wandBreiteCm * 1.25); // % der Bühnenhöhe pro cm (Bühne 4:5)
+  const mitteY = 100 - raum.unterkanteY + (hCm / 2) * hy;
+  const begleiter = aehnliche(m).slice(0, 2).map((b, i) => {
+    const br = b.w / b.h;
+    const bw = br >= 1 ? BEGLEIT_KANTE_CM : BEGLEIT_KANTE_CM * br;
+    const bh = br >= 1 ? BEGLEIT_KANTE_CM / br : BEGLEIT_KANTE_CM;
+    const seite = i === 0 ? -1 : 1;
+    return { b, left: raum.mitteX + seite * (wCm / 2 + LUECKE_CM + bw / 2) * hx, bottom: mitteY - (bh / 2) * hy, width: bw * hx };
+  });
+  const [galerie, setGalerie] = useState(true);
 
   return (
     <div className="galerie" style={{ ['--r' as string]: r }}>
@@ -71,12 +89,28 @@ const MotivGalerie = forwardRef<HTMLImageElement, { motiv: Motiv; bildVersteckt?
         <div className="galerie-folie folie-raum" aria-label={`Im Raum: ${raum.name}`}>
           <div className="raum-buehne">
             <img className="raum-foto" src={raum.foto} alt="" loading="lazy" />
+            {galerie && begleiter.map(({ b, left, bottom, width }) => (
+              <Link
+                key={b.id}
+                href={`/motiv/${b.slug}/`}
+                className="raum-bild begleiter"
+                style={{ left: `${left}%`, bottom: `${bottom}%`, width: `${width}%` }}
+                aria-label={`Zu ${b.titel}`}
+                onClick={(ev) => { if (onWechsel) { ev.preventDefault(); onWechsel(b); } }}
+              >
+                <Gerahmt m={b} rahmen={rahmen} klasse="im-raum" />
+                <span className="puls" aria-hidden="true" />
+              </Link>
+            ))}
             <div className="raum-bild" style={{ left: `${raum.mitteX}%`, bottom: `${100 - raum.unterkanteY}%`, width: `${raumBreite}%` }}>
               <Gerahmt m={m} rahmen={rahmen} klasse="im-raum" />
             </div>
           </div>
           <button className="raum-wechsel" onClick={() => setRaumNr((n) => (n + 1) % RAEUME.length)} aria-label="Anderen Raum zeigen">
             {raum.name} ↻
+          </button>
+          <button className="raum-galerie-schalter" aria-pressed={galerie} onClick={() => setGalerie((g) => !g)}>
+            {galerie ? 'Nur dieses Bild' : 'Als Galeriewand'}
           </button>
           <span className="raum-mass">{Math.round(wCm)} × {Math.round(r >= 1 ? BILD_KANTE_CM / r : BILD_KANTE_CM)} cm</span>
         </div>
