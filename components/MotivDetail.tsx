@@ -6,7 +6,7 @@ import ArSheet from './ArSheet';
 import TrustIcons from './TrustIcons';
 import { aehnliche, stilName } from '@/lib/daten';
 import type { Motiv } from '@/lib/typen';
-import { Extern, Herz, Teilen, Zurueck } from './Icons';
+import { AR, Extern, Herz, Teilen, Zurueck } from './Icons';
 import { useMerkliste, zeigeToast } from './speicher';
 
 type Props = {
@@ -113,7 +113,7 @@ const MotivDetail = forwardRef<HTMLImageElement, Props>(function MotivDetail(
           </div>
           <p className="anzeige">Anzeige · Demo-Link, noch kein echtes Angebot</p>
           <TrustIcons motiv={m} />
-          <button className="knopf-sekundaer" onClick={() => setAr(true)}>An meiner Wand ansehen</button>
+          <button className="knopf-sekundaer" onClick={() => setAr(true)}><AR size={20} /> An meiner Wand ansehen</button>
           {ar && <ArSheet onSchliessen={() => setAr(false)} einzelbilder={[m, ...favoriten]} startModus="einzeln" />}
 
           <section className="aehnlich" aria-labelledby="aehnlich-titel">

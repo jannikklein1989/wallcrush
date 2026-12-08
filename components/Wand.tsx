@@ -14,7 +14,7 @@ import { KARTEN, WAND_BREITE, WAND_HOEHE, ZONEN, punktFuerMotiv, startpunkt, zon
 
 // Wandton je Zone (Vorschlag): wird zu 10 % in die Wandfarbe gemischt
 const ZONEN_TON = ['#d9475f', '#4a6fa5', '#e0a23a', '#3f8f6b', '#a0522d'];
-import { Herz, Mond, Schliessen, Sonne, ZielKreuz } from './Icons';
+import { Herz, Mond, Schliessen, Sonne, Wandset, ZielKreuz } from './Icons';
 import MotivDetail, { bildKlein } from './MotivDetail';
 import { reduzierteBewegung, useMerkliste } from './speicher';
 
@@ -683,7 +683,7 @@ export default function Wand({ stil }: { stil?: string }) {
               </div>
             )}
             <Link className="knopf-sekundaer" href="/wandset/" aria-disabled={merkMotive.length < 2} style={merkMotive.length < 2 ? { opacity: 0.45, pointerEvents: 'none' } : undefined}>
-              Als Wandset ansehen{merkMotive.length > 5 ? ' (die letzten 5)' : ''}
+              <Wandset size={20} /> Als Wandset ansehen{merkMotive.length > 5 ? ' (die letzten 5)' : ''}
             </Link>
             {merkMotive.length < 2 && <p className="meta">Ab 2 gemerkten Motiven</p>}
             <p className="meta" style={{ marginTop: 24 }}>Die Merkliste liegt nur auf diesem Gerät, ohne Konto.</p>

@@ -5,7 +5,7 @@ import { MOTIVE, stilName } from '@/lib/daten';
 import type { Motiv } from '@/lib/typen';
 import { anordnungen, type Anordnung } from '@/lib/wandset';
 import ArSheet from './ArSheet';
-import { Extern, Zurueck } from './Icons';
+import { AR, Extern, Zurueck } from './Icons';
 import { bildGross, bildKlein } from './MotivDetail';
 import { useMerkliste, zeigeToast } from './speicher';
 
@@ -90,7 +90,7 @@ export default function WandsetAnsicht() {
               {motive.length} Motive · Wischen für weitere Anordnungen
               {ids.length > MAX ? ` · die ${MAX} zuletzt gemerkten` : ''}
             </p>
-            <button className="knopf-sekundaer" onClick={() => setAr(true)} disabled={!liste.length}>An meiner Wand ansehen</button>
+            <button className="knopf-sekundaer" onClick={() => setAr(true)} disabled={!liste.length}><AR size={20} /> An meiner Wand ansehen</button>
 
             <h2 className="abschnitt-titel" style={{ fontSize: 17, lineHeight: '24px', margin: '32px 0 0' }}>Im Set</h2>
             <ul className="wandset-liste">
