@@ -6,6 +6,7 @@ import ArSheet from './ArSheet';
 import TrustIcons from './TrustIcons';
 import BesuchSpruch from './BesuchSpruch';
 import MotivGalerie from './MotivGalerie';
+import FotoWand from './FotoWand';
 import { abPreis, formatPreis, formatStand, PREIS_STAND, PREISE_PLATZHALTER } from '@/lib/angebote';
 import { aehnliche, stilName } from '@/lib/daten';
 import type { Motiv } from '@/lib/typen';
@@ -53,6 +54,7 @@ const MotivDetail = forwardRef<HTMLImageElement, Props>(function MotivDetail(
   const liste = aehnliche(m);
   const { ids } = useMerkliste();
   const [ar, setAr] = useState(false);
+  const [fotoWand, setFotoWand] = useState(false);
   const [startKante, setStartKante] = useState<number | undefined>();
   // QR-Übergabe vom Rechner: ?ar=1&g=60 öffnet direkt die AR-Ansicht (nur als eigene Seite)
   useEffect(() => {
@@ -131,6 +133,8 @@ const MotivDetail = forwardRef<HTMLImageElement, Props>(function MotivDetail(
           <TrustIcons motiv={m} />
           <BesuchSpruch motiv={m} />
           <button className="knopf-sekundaer" onClick={() => setAr(true)}><AR size={20} /> An meiner Wand ansehen</button>
+          <button className="link-knopf" onClick={() => setFotoWand(true)}>Oder: mit einem Foto deiner Wand ausprobieren</button>
+          {fotoWand && <FotoWand einzelbilder={[m, ...favoriten]} bild={bildGross} onSchliessen={() => setFotoWand(false)} />}
           {ar && <ArSheet onSchliessen={() => setAr(false)} einzelbilder={[m, ...favoriten]} startModus="einzeln" startKante={startKante} />}
 
           <section className="aehnlich" aria-labelledby="aehnlich-titel">
