@@ -238,7 +238,8 @@ html:has(.wand-viewport), html:has(.wand-viewport) body { overflow: hidden; heig
 .trust-platzhalter::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 2px; background: #e8c547; margin-right: 6px; }
 
 /* AR + Wandset */
-.ar-sheet { display: flex; flex-direction: column; }
+.ar-sheet { display: flex; flex-direction: column; overflow-y: auto; }
+.ar-sheet > * { flex-shrink: 0; }
 .hinweis-box { margin-top: 12px; padding: 12px 14px; border-radius: 12px; background: var(--papier-weiss); border: 1px solid var(--linie); display: grid; gap: 2px; font-size: 14px; line-height: 20px; }
 .segment { margin-top: 14px; display: grid; grid-template-columns: 1fr 1fr; padding: 3px; border-radius: 999px; background: var(--wand); }
 .segment button { height: 38px; border: 0; border-radius: 999px; background: transparent; font-size: 14px; font-weight: 500; cursor: pointer; }
@@ -348,4 +349,16 @@ body, .wand-viewport, .karte, .zone { transition: background-color 600ms ease, b
 .besuch { margin: 22px 0 4px; padding: 16px 18px; border-radius: 14px; background: color-mix(in srgb, var(--aktion) 7%, transparent); }
 .besuch .etikett { display: block; font-size: 12px; color: var(--tinte-2); margin-bottom: 6px; }
 .besuch-text { margin: 0; font-size: 21px; line-height: 27px; font-weight: 700; letter-spacing: -0.01em; color: var(--tinte); text-wrap: balance; }
-.besuch-neu { margin-top: 10px; padding: 0; border: 0; background: none; font: 500 12px/18px var(--mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--aktion); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+
+/* Rahmenwahl AR (erster Vorschlag) */
+.rahmen-chips button { display: inline-flex; align-items: center; gap: 8px; }
+.rahmen-muster { width: 16px; height: 16px; border-radius: 3px; box-shadow: inset 0 0 0 1px rgba(0,0,0,.18); flex: none; }
+.rahmen-ohne { background: repeating-linear-gradient(135deg, transparent 0 3px, rgba(0,0,0,.25) 3px 4px); }
+.rahmen-eiche { background-image: repeating-linear-gradient(90deg, rgba(60,35,15,.25) 0 1px, transparent 1px 4px) !important; background-color: #9a6b42 !important; }
+
+/* Preis „ab X €“ (nur Motivansicht) */
+.preis { margin-top: 14px; }
+.preis-wert { margin: 0; font-size: 28px; line-height: 32px; font-weight: 800; letter-spacing: -0.02em; color: var(--tinte); }
+.preis-wert span { font-size: 17px; font-weight: 600; color: var(--tinte-2); margin-right: 2px; }
+.preis-hinweis { margin: 2px 0 0; font: 400 12px/17px var(--mono); color: var(--tinte-2); }
+.preis-demo::after { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 2px; background: #e8c547; margin-left: 6px; }

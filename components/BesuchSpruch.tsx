@@ -12,10 +12,7 @@ export default function BesuchSpruch({ motiv }: { motiv: Motiv }) {
   return (
     <figure className="besuch">
       <figcaption className="etikett">Wenn dein Besuch das bei dir sieht:</figcaption>
-      <blockquote className="besuch-text" aria-live="polite">„{spruch}“</blockquote>
-      <button className="besuch-neu" onClick={() => setSpruch((s) => zufallsSpruch(motiv.stil, s ?? undefined))}>
-        Noch einer
-      </button>
+      <blockquote className="besuch-text" >„{spruch}“</blockquote>
     </figure>
   );
 }

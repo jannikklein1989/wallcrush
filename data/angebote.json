@@ -1,0 +1,286 @@
+{
+ "stand": "2026-12-08",
+ "platzhalter": true,
+ "angebote": [
+  {
+   "motivId": "poster-01",
+   "partnerId": "demo-shop-a",
+   "abPreis": 24,
+   "waehrung": "EUR",
+   "url": null
+  },
+  {
+   "motivId": "poster-02",
+   "partnerId": "demo-shop-a",
+   "abPreis": 29,
+   "waehrung": "EUR",
+   "url": null
+  },
+  {
+   "motivId": "poster-03",
+   "partnerId": "demo-shop-b",
+   "abPreis": 34,
+   "waehrung": "EUR",
+   "url": null
+  },
+  {
+   "motivId": "poster-04",
+   "partnerId": "demo-shop-a",
+   "abPreis": 39,
+   "waehrung": "EUR",
+   "url": null
+  },
+  {
+   "motivId": "poster-05",
+   "partnerId": "demo-shop-a",
+   "abPreis": 49,
+   "waehrung": "EUR",
+   "url": null
+  },
+  {
+   "motivId": "poster-06",
+   "partnerId": "demo-shop-b",
+   "abPreis": 19,
+   "waehrung": "EUR",
+   "url": null
+  },
+  {
+   "motivId": "poster-07",
+   "partnerId": "demo-shop-a",
+   "abPreis": 24,
+   "waehrung": "EUR",
+   "url": null
+  },
+  {
+   "motivId": "poster-08",
+   "partnerId": "demo-shop-a",
+   "abPreis": 29,
+   "waehrung": "EUR",
+   "url": null
+  },
+  {
+   "motivId": "poster-09",
+   "partnerId": "demo-shop-b",
+   "abPreis": 34,
+   "waehrung": "EUR",
+   "url": null
+  },
+  {
+   "motivId": "poster-10",
+   "partnerId": "demo-shop-a",
+   "abPreis": 39,
+   "waehrung": "EUR",
+   "url": null
+  },
+  {
+   "motivId": "poster-11",
+   "partnerId": "demo-shop-a",
+   "abPreis": 49,
+   "waehrung": "EUR",
+   "url": null
+  },
+  {
+   "motivId": "poster-12",
+   "partnerId": "demo-shop-b",
+   "abPreis": 19,
+   "waehrung": "EUR",
+   "url": null
+  },
+  {
+   "motivId": "poster-13",
+   "partnerId": "demo-shop-a",
+   "abPreis": 24,
+   "waehrung": "EUR",
+   "url": null
+  },
+  {
+   "motivId": "poster-14",
+   "partnerId": "demo-shop-a",
+   "abPreis": 29,
+   "waehrung": "EUR",
+   "url": null
+  },
+  {
+   "motivId": "poster-15",
+   "partnerId": "demo-shop-b",
+   "abPreis": 34,
+   "waehrung": "EUR",
+   "url": null
+  },
+  {
+   "motivId": "poster-16",
+   "partnerId": "demo-shop-a",
+   "abPreis": 39,
+   "waehrung": "EUR",
+   "url": null
+  },
+  {
+   "motivId": "poster-17",
+   "partnerId": "demo-shop-a",
+   "abPreis": 49,
+   "waehrung": "EUR",
+   "url": null
+  },
+  {
+   "motivId": "poster-18",
+   "partnerId": "demo-shop-b",
+   "abPreis": 19,
+   "waehrung": "EUR",
+   "url": null
+  },
+  {
+   "motivId": "poster-19",
+   "partnerId": "demo-shop-a",
+   "abPreis": 24,
+   "waehrung": "EUR",
+   "url": null
+  },
+  {
+   "motivId": "poster-20",
+   "partnerId": "demo-shop-a",
+   "abPreis": 29,
+   "waehrung": "EUR",
+   "url": null
+  },
+  {
+   "motivId": "poster-21",
+   "partnerId": "demo-shop-b",
+   "abPreis": 34,
+   "waehrung": "EUR",
+   "url": null
+  },
+  {
+   "motivId": "poster-22",
+   "partnerId": "demo-shop-a",
+   "abPreis": 39,
+   "waehrung": "EUR",
+   "url": null
+  },
+  {
+   "motivId": "poster-23",
+   "partnerId": "demo-shop-a",
+   "abPreis": 49,
+   "waehrung": "EUR",
+   "url": null
+  },
+  {
+   "motivId": "poster-24",
+   "partnerId": "demo-shop-b",
+   "abPreis": 19,
+   "waehrung": "EUR",
+   "url": null
+  },
+  {
+   "motivId": "poster-25",
+   "partnerId": "demo-shop-a",
+   "abPreis": 24,
+   "waehrung": "EUR",
+   "url": null
+  },
+  {
+   "motivId": "poster-26",
+   "partnerId": "demo-shop-a",
+   "abPreis": 29,
+   "waehrung": "EUR",
+   "url": null
+  },
+  {
+   "motivId": "poster-27",
+   "partnerId": "demo-shop-b",
+   "abPreis": 34,
+   "waehrung": "EUR",
+   "url": null
+  },
+  {
+   "motivId": "poster-28",
+   "partnerId": "demo-shop-a",
+   "abPreis": 39,
+   "waehrung": "EUR",
+   "url": null
+  },
+  {
+   "motivId": "poster-29",
+   "partnerId": "demo-shop-a",
+   "abPreis": 49,
+   "waehrung": "EUR",
+   "url": null
+  },
+  {
+   "motivId": "poster-30",
+   "partnerId": "demo-shop-b",
+   "abPreis": 19,
+   "waehrung": "EUR",
+   "url": null
+  },
+  {
+   "motivId": "poster-31",
+   "partnerId": "demo-shop-a",
+   "abPreis": 24,
+   "waehrung": "EUR",
+   "url": null
+  },
+  {
+   "motivId": "poster-32",
+   "partnerId": "demo-shop-a",
+   "abPreis": 29,
+   "waehrung": "EUR",
+   "url": null
+  },
+  {
+   "motivId": "poster-33",
+   "partnerId": "demo-shop-b",
+   "abPreis": 34,
+   "waehrung": "EUR",
+   "url": null
+  },
+  {
+   "motivId": "poster-34",
+   "partnerId": "demo-shop-a",
+   "abPreis": 39,
+   "waehrung": "EUR",
+   "url": null
+  },
+  {
+   "motivId": "poster-35",
+   "partnerId": "demo-shop-a",
+   "abPreis": 49,
+   "waehrung": "EUR",
+   "url": null
+  },
+  {
+   "motivId": "poster-36",
+   "partnerId": "demo-shop-b",
+   "abPreis": 19,
+   "waehrung": "EUR",
+   "url": null
+  },
+  {
+   "motivId": "poster-37",
+   "partnerId": "demo-shop-a",
+   "abPreis": 24,
+   "waehrung": "EUR",
+   "url": null
+  },
+  {
+   "motivId": "poster-38",
+   "partnerId": "demo-shop-a",
+   "abPreis": 29,
+   "waehrung": "EUR",
+   "url": null
+  },
+  {
+   "motivId": "poster-39",
+   "partnerId": "demo-shop-b",
+   "abPreis": 34,
+   "waehrung": "EUR",
+   "url": null
+  },
+  {
+   "motivId": "poster-40",
+   "partnerId": "demo-shop-a",
+   "abPreis": 39,
+   "waehrung": "EUR",
+   "url": null
+  }
+ ]
+}

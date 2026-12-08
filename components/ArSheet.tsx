@@ -3,11 +3,10 @@
  * VORSCHLAG v0.1: „An meiner Wand ansehen“ (AR) in echter Größe.
  * Zwei Modi: Wandset als ein Objekt, oder Einzelbilder, zwischen denen man VOR dem AR-Start wechselt
  * (Wischen innerhalb der nativen AR-Ansicht ist technisch nicht möglich).
- * Technik: <model-viewer> → iOS Quick Look (USDZ wird automatisch erzeugt), Android WebXR / Scene Viewer.
+ * Technik: <model-viewer> → iOS Quick Look (eigenes USDZ, lib/ar-modell.ts), Android WebXR / Scene Viewer.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { baueGlb, type Tafel } from '@/lib/glb';
-import { baueUsdz } from '@/lib/usdz';
+import { baueGlb, baueUsdz, RAHMEN, type RahmenId, type Tafel } from '@/lib/ar-modell';
 import type { Anordnung } from '@/lib/wandset';
 import type { Motiv } from '@/lib/typen';
 import { bildGross, bildKlein } from './MotivDetail';
@@ -36,12 +35,21 @@ export default function ArSheet({ onSchliessen, einzelbilder, wandset, startModu
   const [auswahl, setAuswahl] = useState(0);
   const [kante, setKante] = useState(startKante && KANTEN.includes(startKante) ? startKante : 60);
   const [setBreite, setSetBreite] = useState(startBreite && SET_BREITEN.includes(startBreite) ? startBreite : 150);
+  const [rahmen, setRahmen] = useState<RahmenId>('ohne');
+  // Rahmenwahl merken und aus der QR-Übergabe (?r=) übernehmen
+  useEffect(() => {
+    const r = new URLSearchParams(location.search).get('r') ?? localStorage.getItem('wc-rahmen');
+    if (r && RAHMEN.some((x) => x.id === r)) setRahmen(r as RahmenId);
+  }, []);
+  const waehleRahmen = (r: RahmenId) => { setRahmen(r); try { localStorage.setItem('wc-rahmen', r); } catch {} };
   const [src, setSrc] = useState<string | null>(null);
   const [iosSrc, setIosSrc] = useState<string | null>(null);
   const [laedt, setLaedt] = useState(true);
   const [arMoeglich, setArMoeglich] = useState<boolean | null>(null);
   const mvRef = useRef<HTMLElement & { activateAR?: () => void; canActivateAR?: boolean }>(null);
   const inApp = useMemo(istInAppBrowser, []);
+  // Handy/Tablet erkennen: QR-Übergabe gibt es nur am Rechner
+  const istMobil = useMemo(() => typeof navigator !== 'undefined' && (/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && matchMedia('(pointer: coarse)').matches)), []);
   const istIos = useMemo(() => typeof navigator !== 'undefined' && (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)), []);
 
   useEffect(() => {
@@ -54,10 +62,10 @@ export default function ArSheet({ onSchliessen, einzelbilder, wandset, startModu
     if (typeof window === 'undefined') return '';
     if (modus === 'set' && wandset) {
       const ids = einzelbilder.map((m) => m.id.replace('poster-', '')).join('.');
-      return `${location.origin}/wandset/?ar=1&m=${ids}&a=${wandset.id}&b=${setBreite}`;
+      return `${location.origin}/wandset/?ar=1&m=${ids}&a=${wandset.id}&b=${setBreite}&r=${rahmen}`;
     }
-    return `${location.origin}/motiv/${motiv.slug}/?ar=1&g=${kante}`;
-  }, [modus, wandset, einzelbilder, setBreite, motiv, kante]);
+    return `${location.origin}/motiv/${motiv.slug}/?ar=1&g=${kante}&r=${rahmen}`;
+  }, [modus, wandset, einzelbilder, setBreite, motiv, kante, rahmen]);
   const masse = useMemo(() => {
     if (modus === 'set' && wandset) {
       const s = setBreite / wandset.breite;
@@ -85,7 +93,7 @@ export default function ArSheet({ onSchliessen, einzelbilder, wandset, startModu
       tafeln = [{ bild: bildGross(motiv), x: 0, y: 0, w, h }];
     }
     let iosUrl: string | null = null;
-    baueGlb(tafeln).then((b) => {
+    baueGlb(tafeln, rahmen).then((b) => {
       if (!aktiv) return;
       url = URL.createObjectURL(b);
       setSrc(url);
@@ -93,7 +101,7 @@ export default function ArSheet({ onSchliessen, einzelbilder, wandset, startModu
     // iOS: eigenes USDZ mit Wand-Verankerung
     if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
       setIosSrc(null);
-      baueUsdz(tafeln).then((b) => {
+      baueUsdz(tafeln, rahmen).then((b) => {
         if (!aktiv) return;
         iosUrl = URL.createObjectURL(b);
         setIosSrc(iosUrl);
@@ -104,17 +112,22 @@ export default function ArSheet({ onSchliessen, einzelbilder, wandset, startModu
       if (url) setTimeout(() => URL.revokeObjectURL(url!), 2000);
       if (iosUrl) setTimeout(() => URL.revokeObjectURL(iosUrl!), 2000);
     };
-  }, [modus, wandset, setBreite, motiv, kante]);
+  }, [modus, wandset, setBreite, motiv, kante, rahmen]);
 
   useEffect(() => {
     const mv = mvRef.current;
     if (!mv) return;
+    // canActivateAR wird asynchron ermittelt (WebXR-Prüfung) und ist direkt nach „load“ manchmal noch false.
+    // Deshalb mehrfach nachprüfen, bevor wir „geht nicht“ anzeigen.
+    const timer: ReturnType<typeof setTimeout>[] = [];
     const onLoad = () => {
       setLaedt(false);
-      setArMoeglich(!!mv.canActivateAR);
+      const pruefe = () => setArMoeglich(!!mv.canActivateAR);
+      pruefe();
+      [400, 1200, 2500].forEach((ms) => timer.push(setTimeout(pruefe, ms)));
     };
     mv.addEventListener('load', onLoad);
-    return () => mv.removeEventListener('load', onLoad);
+    return () => { mv.removeEventListener('load', onLoad); timer.forEach(clearTimeout); };
   }, [src]);
 
   return (
@@ -189,12 +202,33 @@ export default function ArSheet({ onSchliessen, einzelbilder, wandset, startModu
           })}
         </div>
 
-        {arMoeglich === false && !inApp ? (
+        <p className="ar-label">Rahmen · {RAHMEN.find((r) => r.id === rahmen)!.name}</p>
+        <div className="chips rahmen-chips">
+          {RAHMEN.map((r) => (
+            <button key={r.id} aria-pressed={r.id === rahmen} onClick={() => waehleRahmen(r.id)}>
+              <span className={`rahmen-muster rahmen-${r.id}`} style={r.id === 'ohne' ? undefined : { background: r.farbe }} aria-hidden="true" />
+              {r.name}
+            </button>
+          ))}
+        </div>
+        <p className="meta">Rahmen nur zur Ansicht. Welche Rahmen es wirklich gibt, legt der Händler fest.</p>
+
+        {arMoeglich === false && istMobil && !inApp && (
+          <div className="hinweis-box">
+            <strong>AR startet auf diesem Handy gerade nicht</strong>
+            <span>
+              {istIos
+                ? 'Bitte in Safari öffnen. AR mit Quick Look braucht iOS 12 oder neuer.'
+                : 'Bitte in Chrome öffnen und „Google Play-Dienste für AR“ im Play Store installieren oder aktualisieren. Danach die Seite neu laden.'}
+            </span>
+          </div>
+        )}
+        {arMoeglich === false && !istMobil && !inApp ? (
           <div className="qr-uebergabe">
             <QrCode text={handyUrl} />
             <div>
               <strong>Mit dem Handy scannen</strong>
-              <p className="meta">Öffnet genau diese Auswahl ({masse}) auf deinem Handy. Dort nur noch auf „An meiner Wand ansehen“ tippen.</p>
+              <p className="meta">Öffnet genau diese Auswahl ({masse}, Rahmen: {RAHMEN.find((r) => r.id === rahmen)!.name.toLowerCase()}) auf deinem Handy. Dort nur noch auf „An meiner Wand ansehen“ tippen.</p>
             </div>
           </div>
         ) : (

@@ -5,6 +5,7 @@ import { MOTIVE } from '@/lib/daten';
 import ArSheet from './ArSheet';
 import TrustIcons from './TrustIcons';
 import BesuchSpruch from './BesuchSpruch';
+import { abPreis, formatPreis, formatStand, PREIS_STAND, PREISE_PLATZHALTER } from '@/lib/angebote';
 import { aehnliche, stilName } from '@/lib/daten';
 import type { Motiv } from '@/lib/typen';
 import { AR, Extern, Herz, Teilen, Zurueck } from './Icons';
@@ -97,6 +98,19 @@ const MotivDetail = forwardRef<HTMLImageElement, Props>(function MotivDetail(
           <p className="meta etikett">
             {stilName(m.stil)} · {m.format} · Beispielmotiv
           </p>
+          {(() => {
+            const a = abPreis(m.id);
+            if (!a) return null;
+            return (
+              <div className="preis">
+                <p className="preis-wert"><span>ab</span> {formatPreis(a.abPreis)}</p>
+                <p className="preis-hinweis">
+                  Preis beim Händler kann abweichen · Stand: {formatStand(PREIS_STAND)}
+                  {PREISE_PLATZHALTER && <span className="preis-demo"> · Demo-Preis</span>}
+                </p>
+              </div>
+            );
+          })()}
 
           <div className="aktionen">
             <a
