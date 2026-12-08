@@ -389,3 +389,4 @@ body, .wand-viewport, .karte, .zone { transition: background-color 600ms ease, b
 .preis-wert span { font-size: 17px; font-weight: 600; color: var(--tinte-2); margin-right: 2px; }
 .preis-hinweis { margin: 2px 0 0; font: 400 12px/17px var(--mono); color: var(--tinte-2); }
 .preis-demo::after { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 2px; background: #e8c547; margin-left: 6px; }
+.ar-diag { margin-top: 12px; padding: 10px; border-radius: 8px; background: #111; color: #9f9; font: 11px/15px var(--mono); white-space: pre-wrap; word-break: break-all; }

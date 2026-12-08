@@ -46,10 +46,14 @@ export default function ArSheet({ onSchliessen, einzelbilder, wandset, startModu
   const [iosSrc, setIosSrc] = useState<string | null>(null);
   const [laedt, setLaedt] = useState(true);
   const [arMoeglich, setArMoeglich] = useState<boolean | null>(null);
+  const [svFehler, setSvFehler] = useState(false);
+  const [diag, setDiag] = useState<string[] | null>(null);
+  const log = (z: string) => setDiag((d) => (d ? [...d.slice(-14), `${new Date().toLocaleTimeString('de-DE')} ${z}`] : d));
   const mvRef = useRef<HTMLElement & { activateAR?: () => void; canActivateAR?: boolean }>(null);
   const inApp = useMemo(istInAppBrowser, []);
   // Handy/Tablet erkennen: QR-Übergabe gibt es nur am Rechner
   const istMobil = useMemo(() => typeof navigator !== 'undefined' && (/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && matchMedia('(pointer: coarse)').matches)), []);
+  const istAndroid = useMemo(() => typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent) && !/Firefox/i.test(navigator.userAgent), []);
   const istIos = useMemo(() => typeof navigator !== 'undefined' && (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)), []);
 
   useEffect(() => {
@@ -57,6 +61,29 @@ export default function ArSheet({ onSchliessen, einzelbilder, wandset, startModu
   }, []);
 
   const motiv = einzelbilder[auswahl];
+  // Android + Einzelbild: direkt Googles AR-Ansicht (Scene Viewer) mit dem fertigen Modell starten.
+  // Robuster als model-viewers Automatik, die nach einem gescheiterten Versuch für die ganze Seite sperrt.
+  const androidDirekt = istAndroid && !(modus === 'set' && wandset);
+  useEffect(() => {
+    const q = new URLSearchParams(location.search);
+    if (q.get('arfehler') === '1') setSvFehler(true);
+    if (q.get('debug') === 'ar') {
+      setDiag([]);
+      const nx = (navigator as Navigator & { xr?: { isSessionSupported: (m: string) => Promise<boolean> } }).xr;
+      setDiag([`UA: ${navigator.userAgent}`, `navigator.xr: ${nx ? 'ja' : 'nein'}`]);
+      nx?.isSessionSupported('immersive-ar').then((v) => log(`WebXR immersive-ar: ${v}`)).catch((e) => log(`WebXR-Prüfung Fehler: ${e}`));
+    }
+  }, []);
+  const sceneViewerStarten = () => {
+    const datei = new URL(`/ar/${motiv.id}-${kante}-${rahmen}.glb`, location.href).href;
+    const zurueck = new URL(location.href);
+    zurueck.hash = '';
+    zurueck.searchParams.set('arfehler', '1');
+    if (zurueck.pathname.startsWith('/motiv/')) { zurueck.searchParams.set('ar', '1'); zurueck.searchParams.set('g', String(kante)); zurueck.searchParams.set('r', rahmen); }
+    const p = new URLSearchParams({ file: datei, mode: 'ar_preferred', resizable: 'false', enable_vertical_placement: 'true', disable_occlusion: 'true', title: motiv.titel });
+    log(`Scene Viewer: ${datei}`);
+    location.href = `intent://arvr.google.com/scene-viewer/1.2?${p.toString()}#Intent;scheme=https;package=com.google.android.googlequicksearchbox;action=android.intent.action.VIEW;S.browser_fallback_url=${encodeURIComponent(zurueck.href)};end;`;
+  };
   // Übergabe Rechner → Handy: Link auf dieselbe Auswahl, öffnet dort direkt die AR-Ansicht
   const handyUrl = useMemo(() => {
     if (typeof window === 'undefined') return '';
@@ -127,12 +154,14 @@ export default function ArSheet({ onSchliessen, einzelbilder, wandset, startModu
     const timer: ReturnType<typeof setTimeout>[] = [];
     const onLoad = () => {
       setLaedt(false);
-      const pruefe = () => setArMoeglich(!!mv.canActivateAR);
+      const pruefe = () => { setArMoeglich(!!mv.canActivateAR); log(`model-viewer canActivateAR: ${!!mv.canActivateAR}`); };
       pruefe();
       [400, 1200, 2500].forEach((ms) => timer.push(setTimeout(pruefe, ms)));
     };
+    const onStatus = (e: Event) => log(`ar-status: ${(e as CustomEvent).detail?.status}`);
     mv.addEventListener('load', onLoad);
-    return () => { mv.removeEventListener('load', onLoad); timer.forEach(clearTimeout); };
+    mv.addEventListener('ar-status', onStatus);
+    return () => { mv.removeEventListener('load', onLoad); mv.removeEventListener('ar-status', onStatus); timer.forEach(clearTimeout); };
   }, [src]);
 
   return (
@@ -218,7 +247,13 @@ export default function ArSheet({ onSchliessen, einzelbilder, wandset, startModu
         </div>
         <p className="meta">Rahmen nur zur Ansicht. Welche Rahmen es wirklich gibt, legt der Händler fest.</p>
 
-        {arMoeglich === false && istMobil && !inApp && (
+        {svFehler && istAndroid && (
+          <div className="hinweis-box">
+            <strong>Googles AR-Ansicht hat sich nicht geöffnet</strong>
+            <span>Bitte die Google-App und „Google Play-Dienste für AR“ im Play Store aktualisieren und es noch einmal versuchen.</span>
+          </div>
+        )}
+        {arMoeglich === false && istMobil && !inApp && !androidDirekt && (
           <div className="hinweis-box">
             <strong>AR startet auf diesem Handy gerade nicht</strong>
             <span>
@@ -241,8 +276,12 @@ export default function ArSheet({ onSchliessen, einzelbilder, wandset, startModu
         ) : (
         <button
           className="haendler ar-start"
-          disabled={laedt || inApp || arMoeglich === false || (istIos && !iosSrc)}
-          onClick={() => mvRef.current?.activateAR?.()}
+          disabled={inApp || (!androidDirekt && (laedt || arMoeglich === false || (istIos && !iosSrc)))}
+          onClick={() => {
+            if (androidDirekt) return sceneViewerStarten();
+            log('model-viewer activateAR()');
+            mvRef.current?.activateAR?.();
+          }}
         >
           An meiner Wand ansehen
         </button>
@@ -252,6 +291,9 @@ export default function ArSheet({ onSchliessen, einzelbilder, wandset, startModu
             ? 'So geht’s: Kamera auf eine freie Wand richten und das Handy langsam hin und her bewegen, bis die Wand erkannt ist. Das Bild hängt sich dann an die Stelle, auf die du schaust. Mit einem Finger verschieben, mit zwei Fingern drehen.'
             : 'So geht’s: Kamera auf eine freie Wand richten und langsam bewegen, bis die Wand erkannt ist. Antippen setzt das Bild, ziehen verschiebt es, zwei Finger drehen.'}
         </p>
+        {diag && (
+          <pre className="ar-diag">{[`Weg: ${inApp ? 'In-App-Browser' : istIos ? 'iOS Quick Look' : androidDirekt ? 'Android Scene Viewer (direkt)' : istAndroid ? 'Android WebXR (Wandset)' : istMobil ? 'Handy unbekannt' : 'Rechner (QR)'}`, ...diag].join('\n')}</pre>
+        )}
       </div>
     </>
   );
