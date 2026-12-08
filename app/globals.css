@@ -202,3 +202,6 @@ button { font: inherit; color: inherit; }
   .karte img, .overlay-grund, .overlay-inhalt, .pille { transition-duration: 150ms !important; }
   .karte:hover img { transform: none !important; }
 }
+
+/* Auf der Wand scrollt die Seite selbst nie (kein Gummiband auf iOS) */
+html:has(.wand-viewport), html:has(.wand-viewport) body { overflow: hidden; height: 100%; overscroll-behavior: none; }
