@@ -105,6 +105,8 @@ export default function Wand({ stil }: { stil?: string }) {
   const vorherIds = useRef<string[] | null>(null);
   const offenKarte = useRef<string | null>(null);
   const heranPending = useRef<{ key: string; motiv: Motiv } | null>(null);
+  const ersetztRef = useRef(ersetzt);
+  ersetztRef.current = ersetzt;
 
   // ---------- Verschieben ----------
   const grenzen = useCallback(() => {
@@ -387,18 +389,28 @@ export default function Wand({ stil }: { stil?: string }) {
     const k0 = KARTEN.find((k) => k.key === p.key);
     if (!k0) return;
     const c0 = { x: k0.x + 0.5, y: k0.y + k0.h / 2 };
-    const neue = aehnliche(p.motiv, 6).slice(0, 4);
+    // Ähnliche zuerst, dann weitere aus derselben Stilwelt. Nur gleiches Format, damit nichts überlappt.
+    const pool = [...aehnliche(p.motiv, 6), ...MOTIVE.filter((x) => x.stil === p.motiv.stil && x.id !== p.motiv.id)];
     const nah = KARTEN.filter((k) => k.key !== k0.key)
       .map((k) => ({ k, d: Math.hypot(k.x + 0.5 - c0.x, k.y + k.h / 2 - c0.y) }))
       .sort((a, b) => a.d - b.d)
-      .slice(0, 6)
-      .map((x) => x.k)
-      .filter((k) => !neue.some((m) => m.id === k.motiv.id))
-      .slice(0, neue.length);
+      .slice(0, 8)
+      .map((x) => x.k);
+    // Je Zielkarte ein ähnliches Motiv wählen, das in der Nähe noch nicht hängt
+    const zuordnung: { k: Karte; m: Motiv }[] = [];
+    const motivAn = (k: Karte) => (zuordnung.find((z) => z.k.key === k.key)?.m ?? ersetztRef.current[k.key]?.motiv ?? k.motiv);
+    for (const k of nah) {
+      if (zuordnung.length >= 4) break;
+      const umgebung = KARTEN.filter((o) => o.key !== k.key && Math.hypot(o.x - k.x, o.y + o.h / 2 - (k.y + k.h / 2)) < 3).map(motivAn);
+      const m = pool.find((x) => !zuordnung.some((z) => z.m.id === x.id) && !umgebung.some((o) => o.id === x.id) && x.id !== k.motiv.id && x.format === k.motiv.format);
+      if (m) zuordnung.push({ k, m });
+    }
+    const neue = zuordnung.map((z) => z.m);
+    const nahGewaehlt = zuordnung.map((z) => z.k);
     const u0 = u.current;
     setErsetzt((alt) => {
       const n = { ...alt };
-      nah.forEach((k, i) => {
+      nahGewaehlt.forEach((k, i) => {
         const dx = k.x + 0.5 - c0.x, dy = k.y + k.h / 2 - c0.y;
         const l = Math.hypot(dx, dy) || 1;
         n[k.key] = { motiv: neue[i], vx: (dx / l) * 1.4 * u0, vy: (dy / l) * 1.4 * u0, delay: 120 + i * 110 };
