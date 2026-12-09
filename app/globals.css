@@ -57,6 +57,32 @@ button { font: inherit; color: inherit; }
 }
 .wand-viewport.zieht { cursor: grabbing; }
 .wand-flaeche { position: absolute; left: 0; top: 0; will-change: transform; transform-origin: 0 0; }
+.wandspur { position: absolute; width: var(--u); pointer-events: none; }
+.wandspur.riss::before,
+.wandspur.riss::after {
+  content: '';
+  position: absolute;
+  inset: 14% 12% 14% 15%;
+}
+.wandspur.riss::before {
+  background: linear-gradient(130deg, transparent 7%, #483a305e 43%, #483a3038 67%, transparent 95%);
+  clip-path: polygon(8% 0, 25% 19%, 32% 24%, 38% 38%, 46% 41%, 52% 55%, 64% 59%, 66% 70%, 77% 76%, 83% 92%, 94% 100%, 82% 93%, 76% 77%, 64% 71%, 62% 60%, 50% 56%, 44% 42%, 36% 39%, 30% 25%, 24% 20%);
+  filter: drop-shadow(1px 0 #fff6);
+}
+.wandspur.riss::after {
+  background: linear-gradient(105deg, transparent 34%, #483a3040 62%, transparent 88%);
+  clip-path: polygon(38% 38%, 53% 34%, 62% 27%, 74% 26%, 84% 18%, 75% 27%, 63% 28%, 54% 35%, 40% 40%);
+}
+.wandspur.nagelloecher {
+  background:
+    radial-gradient(ellipse 4px 3px at 46% 40%, #4f413f73 10%, #62534a39 36%, #fff8 60%, transparent 100%),
+    radial-gradient(ellipse 2px 3px at 57% 63%, #4f413f59 10%, #62534a30 40%, #fff6 70%, transparent 100%);
+}
+.wandspur.abrieb {
+  background:
+    radial-gradient(ellipse 16% 9% at 45% 47%, #65584c13 4%, transparent 100%),
+    radial-gradient(ellipse 32% 20% at 51% 52%, #fffcf363 6%, transparent 100%);
+}
 .karte {
   position: absolute; display: block; width: var(--u);
   border-radius: 2px; background: var(--papier); box-shadow: var(--schatten-karte);
@@ -131,8 +157,9 @@ button { font: inherit; color: inherit; }
 .detail-bild-wrap { display: flex; justify-content: center; }
 .detail-bild { display: block; width: 100%; height: auto; aspect-ratio: var(--r); border-radius: 2px; box-shadow: var(--schatten-karte); background: var(--wand) center / cover no-repeat; }
 /* Wisch-Galerie (erster Vorschlag) */
-.galerie { --gh: 62dvh; width: min(100%, calc(var(--gh) * var(--r))); margin: 0 auto; }
+.galerie { container-type: inline-size; --gh: 62dvh; width: min(100%, calc(var(--gh) * var(--r))); margin: 0 auto; }
 .galerie-leiste { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; aspect-ratio: var(--r); border-radius: 2px; overscroll-behavior-x: contain; }
+.galerie-leiste.zeigt-raum { aspect-ratio: auto; height: min(125cqw, var(--gh)); }
 .galerie-leiste::-webkit-scrollbar { display: none; }
 .galerie-folie { flex: 0 0 100%; scroll-snap-align: center; scroll-snap-stop: always; position: relative; display: grid; place-items: center; overflow: hidden; }
 .folie-rahmen { background: #ebe7e0; }
@@ -151,8 +178,17 @@ button { font: inherit; color: inherit; }
 /* Licht im Foto kommt von links: Motiv leicht abdunkeln und links aufhellen, damit es nicht „draufgeklebt“ wirkt */
 .raum-bild .gerahmt::before { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none; background: linear-gradient(100deg, rgba(255,245,225,.10), rgba(60,40,20,.16)); }
 .raum-bild .gerahmt img { filter: saturate(.92) brightness(.95); }
-.raum-wechsel { position: absolute; z-index: 2; right: 8px; top: 8px; border: 0; border-radius: 999px; padding: 6px 10px; background: rgba(255,255,255,.82); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); font: 500 11px/14px var(--mono); text-transform: uppercase; letter-spacing: .06em; color: #1d1c1b; cursor: pointer; }
-.raum-mass { position: absolute; z-index: 1; left: 10px; bottom: 44px; font: 500 11px/16px var(--mono); color: rgba(255,255,255,.92); text-shadow: 0 1px 2px rgba(0,0,0,.35); }
+.raum-wechsel { position: absolute; z-index: 2; top: 8px; right: 8px; display: flex; align-items: center; max-width: calc(100% - 60px); border-radius: 16px; background: rgba(253,251,247,.94); color: #1d1c1b; box-shadow: 0 1px 5px #0002; }
+.raum-wechsel button { flex: none; display: grid; place-items: center; width: 40px; height: 44px; padding: 0; border: 0; border-radius: 16px; background: none; color: inherit; cursor: pointer; }
+.raum-wechsel button:last-child svg { transform: rotate(180deg); }
+.raum-aktuell { min-width: 0; display: grid; text-align: center; }
+.raum-aktuell strong, .raum-aktuell small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.raum-aktuell strong { font: 650 13px/17px var(--sans); }
+.raum-aktuell small { font: 500 10px/15px var(--mono); }
+.raum-arten { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+.raum-arten button { border: 1px solid var(--linie); border-radius: 999px; background: transparent; color: var(--tinte); padding: 0 10px; min-height: 36px; font: 550 13px var(--sans); cursor: pointer; }
+.raum-arten button[aria-pressed='true'] { background: var(--tinte); border-color: var(--tinte); color: var(--auf-tinte); }
+.raum-mass { position: absolute; z-index: 1; left: 8px; bottom: 8px; padding: 4px 7px; border-radius: 6px; background: rgba(30,27,24,.76); color: white; font: 500 11px/16px var(--mono); }
 .galerie-steuerung { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; min-height: 32px; flex-wrap: wrap; }
 .galerie-tabs { display: flex; gap: 4px; }
 .galerie-tabs button { border: 0; background: none; padding: 6px 8px; border-radius: 999px; font: 500 12px/16px var(--mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--tinte-2); cursor: pointer; }
@@ -382,7 +418,7 @@ html:has(.wand-viewport), html:has(.wand-viewport) body { overflow: hidden; heig
 .raum-bild.begleiter .puls::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: var(--aktion); animation: wc-puls 1.8s ease-out infinite; animation-delay: var(--d, 0s); }
 @keyframes wc-puls { 0% { transform: scale(1); opacity: .7; } 100% { transform: scale(3.2); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .raum-bild.begleiter .puls::after { animation: none; } }
-.raum-zoom { position: absolute; z-index: 2; right: 8px; top: 44px; width: 34px; height: 34px; display: grid; place-items: center; border: 0; border-radius: 999px; padding: 0; background: rgba(255,255,255,.82); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); font: 500 11px/14px var(--mono); text-transform: uppercase; letter-spacing: .06em; color: #1d1c1b; cursor: pointer; }
+.raum-zoom { position: absolute; z-index: 2; right: 8px; top: 60px; width: 34px; height: 34px; display: grid; place-items: center; border: 0; border-radius: 999px; padding: 0; background: rgba(255,255,255,.82); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); font: 500 11px/14px var(--mono); text-transform: uppercase; letter-spacing: .06em; color: #1d1c1b; cursor: pointer; }
 .raum-galerie-schalter { position: absolute; z-index: 2; right: 8px; bottom: 8px; border: 0; border-radius: 999px; padding: 6px 10px; background: rgba(255,255,255,.82); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); font: 500 11px/14px var(--mono); text-transform: uppercase; letter-spacing: .06em; color: #1d1c1b; cursor: pointer; }
 .xr-hud { position: absolute; left: 8px; right: 8px; top: 76px; padding: 6px 8px; border-radius: 8px; background: rgba(0,0,0,.6); color: #9f9; font: 11px/15px var(--mono); pointer-events: none; }
 
@@ -395,10 +431,8 @@ html:has(.wand-viewport), html:has(.wand-viewport) body { overflow: hidden; heig
 .beliebt-zettel { position: relative; display: flex; flex-direction: column; align-items: center; padding: 6px 10px 5px; background: #fffaf0; border: 1px solid rgba(29,28,27,.14); border-radius: 3px; box-shadow: 0 2px 4px rgba(40,25,10,.18); transform-origin: 50% -4px; animation: wc-wackeln 7s ease-in-out infinite; animation-delay: var(--bd, 0s); font: 500 10px/12px var(--mono); letter-spacing: .05em; text-transform: uppercase; color: #1d1c1b; white-space: nowrap; }
 .beliebt-zettel::before { content: ''; position: absolute; left: 50%; top: -6px; width: 1px; height: 6px; background: rgba(29,28,27,.5); }
 .beliebt-zettel strong { font-weight: 700; color: var(--aktion); }
-.beliebt-zettel em { font-style: normal; font-size: 8px; line-height: 10px; margin-top: 2px; padding: 0 4px; border-radius: 2px; background: #f2cf3a; color: #1d1c1b; }
 .beliebt.klein { position: absolute; left: 50%; top: 5px; margin: 0; transform: translateX(-50%); z-index: 2; }
 .beliebt.klein .beliebt-zettel { font-size: 8px; line-height: 10px; padding: 4px 6px 3px; letter-spacing: .04em; }
-.beliebt.klein .beliebt-zettel em { font-size: 7px; line-height: 9px; }
 @media (min-width: 640px) { .beliebt.klein .beliebt-zettel { font-size: 10px; line-height: 12px; padding: 5px 8px 4px; } }
 @keyframes wc-wackeln {
   0%, 30%, 100% { transform: rotate(0deg); }
@@ -467,7 +501,7 @@ html:has(.wand-viewport), html:has(.wand-viewport) body { overflow: hidden; heig
 .shop-beweis { margin: 16px 0 0; padding: 14px; border-radius: 16px; background: #fff; }
 .shop-sterne { font-size: 13px; line-height: 18px; font-weight: 600; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .shop-sterne span { color: #f0a500; letter-spacing: 1px; font-size: 15px; }
-.shop-sterne em, .beliebt-zettel em { font-style: normal; }
+.shop-sterne em { font-style: normal; }
 .shop-sterne em { font: 500 9px/12px var(--mono); text-transform: uppercase; padding: 1px 5px; border-radius: 3px; background: #f2cf3a; }
 .shop-beweis blockquote { margin: 8px 0 0; font-size: 16px; line-height: 23px; font-weight: 600; }
 .shop-beweis figcaption { margin-top: 6px; font: 500 11px/14px var(--mono); color: var(--tinte-2); text-transform: uppercase; letter-spacing: .04em; }
