@@ -11,7 +11,6 @@ import type { Anordnung } from '@/lib/wandset';
 import type { Motiv } from '@/lib/typen';
 import { bildGross, bildKlein } from './MotivDetail';
 import { Schliessen } from './Icons';
-import Wandfoto from './Wandfoto';
 import QrCode from './QrCode';
 import WandAr, { type WandArHandle } from './WandAr';
 
@@ -34,7 +33,6 @@ export function istInAppBrowser() {
 
 export default function ArSheet({ onSchliessen, einzelbilder, wandset, startModus, startKante, startBreite }: Props) {
   const [modus, setModus] = useState<'set' | 'einzeln'>(wandset && startModus !== 'einzeln' ? 'set' : 'einzeln');
-  const [wandfoto, setWandfoto] = useState(false);
   const hinweis = useRef<HTMLDialogElement>(null);
   const schliessen = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -200,15 +198,9 @@ export default function ArSheet({ onSchliessen, einzelbilder, wandset, startModu
       <div className="sheet-grund" onClick={onSchliessen} />
       <div className="sheet ar-sheet" role="dialog" aria-modal="true" aria-label="An meiner Wand ansehen">
         <div className="sheet-kopf">
-          <h2>{wandfoto ? 'Auf deinem Wandfoto' : 'An meiner Wand ansehen'}</h2>
+          <h2>An meiner Wand ansehen</h2>
           <button ref={schliessen} className="icon-knopf ohne-rand" aria-label="Schließen" onClick={onSchliessen}><Schliessen /></button>
         </div>
-        {wandfoto && <>
-          <Wandfoto rahmen={rahmen} tafeln={istSet && wandset ? tafelnSet(wandset, setBreite, bildGross as never) : tafelnEinzel(motiv, bildGross(motiv), kante)} />
-          <button className="link-knopf" onClick={() => setWandfoto(false)}>Zurück zur AR-Auswahl</button>
-        </>}
-        <div className="ar-optionen" hidden={wandfoto}>
-
         {inApp && (
           <div className="hinweis-box">
             <strong>Im Browser öffnen</strong>
@@ -321,7 +313,6 @@ export default function ArSheet({ onSchliessen, einzelbilder, wandset, startModu
           An meiner Wand ansehen
         </button>
         )}
-        <button className="link-knopf ar-foto-start" onClick={() => setWandfoto(true)}>Ohne Wandsuche auf Wandfoto platzieren</button>
         {weg === 'webxr' && !istSet && (
           <button className="link-knopf" onClick={sceneViewerStarten}>Klappt nicht? In Googles AR-Ansicht öffnen</button>
         )}
@@ -329,13 +320,12 @@ export default function ArSheet({ onSchliessen, einzelbilder, wandset, startModu
           {istIos
             ? 'So geht’s: Kamera auf eine freie Wand richten und das Handy langsam hin und her bewegen, bis die Wand erkannt ist. Das Bild hängt sich dann an die Stelle, auf die du schaust. Mit einem Finger verschieben, mit zwei Fingern drehen.'
             : weg === 'webxr'
-              ? 'So geht’s: Kamera auf eine freie Wand richten und langsam bewegen. Bei glatten Wänden kannst du über den Boden auf die Wandkante zielen und den geschätzten Abstand anpassen. Sobald der Umriss erscheint, „Hier aufhängen“ tippen. Ein Finger verschiebt, zwei Finger drehen, ⟲ setzt neu.'
+              ? 'So geht’s: Kamera auf eine freie Wand richten und langsam bewegen. Bei glatten Wänden kannst du über den Boden auf die Wandkante zielen und den geschätzten Abstand anpassen. Sobald der Umriss erscheint, „Hier aufhängen“ tippen. Danach ist die Position fixiert. Über „Bild anpassen“ kannst du es verschieben oder drehen.'
               : 'So geht’s: Kamera auf eine freie Wand richten und langsam bewegen, bis die Wand erkannt ist. Antippen setzt das Bild, ziehen verschiebt es.'}
         </p>
         {diag && (
           <pre className="ar-diag">{[`Weg: ${weg} (WebXR geprüft: ${xrOk})`, ...diag].join('\n')}</pre>
         )}
-        </div>
       </div>
       <WandAr
         ref={wandAr}
@@ -345,7 +335,6 @@ export default function ArSheet({ onSchliessen, einzelbilder, wandset, startModu
         kanten={KANTEN}
         setBreiten={SET_BREITEN}
         bild={bildGross}
-        onWandfoto={() => setWandfoto(true)}
         onLog={log}
         onEnde={(w) => { setAuswahl(w.auswahl); setKante(w.kante); setSetBreite(w.setBreite); setRahmen(w.rahmen); }}
       />
