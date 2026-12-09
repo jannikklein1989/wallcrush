@@ -94,6 +94,22 @@ export function startpunkt(stil?: string): { x: number; y: number } {
   return { x: 3 * SPALTEN_PRO_STIL * (1 + FUGE) - 0.3, y: WAND_HOEHE * 0.45 };
 }
 
+/** Karte eines Motivs, die dem Startpunkt am nächsten liegt. */
+export function karteNaheStart(slug: string): Karte | undefined {
+  const s = startpunkt();
+  let best: Karte | undefined;
+  let bd = Infinity;
+  for (const k of KARTEN) {
+    if (k.motiv.slug !== slug) continue;
+    const d = Math.hypot(k.x - s.x, k.y - s.y);
+    if (d < bd) {
+      bd = d;
+      best = k;
+    }
+  }
+  return best;
+}
+
 /** Mittelpunkt der Karte eines Motivs, die dem Startpunkt am nächsten liegt. */
 export function punktFuerMotiv(slug: string): { x: number; y: number } | undefined {
   const s = startpunkt();

@@ -7,6 +7,8 @@ import TrustIcons from './TrustIcons';
 import BesuchSpruch from './BesuchSpruch';
 import MotivGalerie from './MotivGalerie';
 import FotoWand from './FotoWand';
+import BeliebtEtikett from './BeliebtEtikett';
+import { beliebtIn } from '@/lib/beliebt';
 import { abPreis, formatPreis, formatStand, PREIS_STAND, PREISE_PLATZHALTER } from '@/lib/angebote';
 import { aehnliche, stilName } from '@/lib/daten';
 import type { Motiv } from '@/lib/typen';
@@ -87,6 +89,7 @@ const MotivDetail = forwardRef<HTMLImageElement, Props>(function MotivDetail(
         </div>
 
         <div className="detail-text">
+          {beliebtIn(m.id) && <BeliebtEtikett stadt={beliebtIn(m.id)!} />}
           <h1 className="detail-titel">{m.titel}</h1>
           <p className="meta etikett">
             {stilName(m.stil)} · {m.format} · Beispielmotiv

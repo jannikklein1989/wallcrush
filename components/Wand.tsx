@@ -10,7 +10,10 @@ import Link from 'next/link';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { MOTIVE, aehnliche, motivPerSlug, stilName } from '@/lib/daten';
 import type { Motiv } from '@/lib/typen';
-import { KARTEN, WAND_BREITE, WAND_HOEHE, ZONEN, punktFuerMotiv, startpunkt, zoneBei, type Karte } from '@/lib/wand';
+import { KARTEN, WAND_BREITE, WAND_HOEHE, ZONEN, karteNaheStart, punktFuerMotiv, startpunkt, zoneBei, type Karte } from '@/lib/wand';
+import { BELIEBT } from '@/lib/beliebt';
+import { DROP, dropLink } from '@/lib/drop';
+import BeliebtEtikett from './BeliebtEtikett';
 
 // Wandton je Zone (Vorschlag): wird zu 10 % in die Wandfarbe gemischt
 const ZONEN_TON = ['#d9475f', '#4a6fa5', '#e0a23a', '#3f8f6b', '#a0522d'];
@@ -40,6 +43,15 @@ function bezier(x1: number, y1: number, x2: number, y2: number) {
   };
 }
 const kurveWeich = bezier(0.3, 0.7, 0.2, 1);
+
+// „Gerade beliebt in …“ (Demo): je Motiv nur auf der Karte, die dem Start am nächsten liegt
+const BELIEBT_KARTEN: Record<string, string> = Object.fromEntries(
+  BELIEBT.map((b) => {
+    const m = MOTIVE.find((x) => x.id === b.motivId);
+    const k = m && karteNaheStart(m.slug);
+    return [k?.key ?? '', b.stadt];
+  }).filter(([k]) => k),
+);
 
 export default function Wand({ stil }: { stil?: string }) {
   const viewRef = useRef<HTMLDivElement>(null);
@@ -575,6 +587,7 @@ export default function Wand({ stil }: { stil?: string }) {
                 }}
               >
                 <img src={bildKlein(k.motiv)} alt="" width={k.motiv.w} height={k.motiv.h} decoding="async" draggable={false} />
+                {!e && BELIEBT_KARTEN[k.key] && <BeliebtEtikett stadt={BELIEBT_KARTEN[k.key]} klein />}
               </a>
             );
           })}
@@ -605,6 +618,13 @@ export default function Wand({ stil }: { stil?: string }) {
         </div>
         <span ref={mkName} className="mk-name" />
       </div>
+
+      {!stil && (
+        <div className={`wand-chips${chip && stilwelt ? ' tiefer' : ''}`}>
+          <Link href={dropLink()} className="wand-chip glas"><span className="neu-punkt" aria-hidden="true" />Drop der Woche · KW {DROP.kw}</Link>
+          <Link href="/quiz/" className="wand-chip glas">Wand-Quiz · Welcher Typ bist du?</Link>
+        </div>
+      )}
 
       {chip && stilwelt && (
         <div className="stil-chip glas">

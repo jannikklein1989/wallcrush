@@ -459,3 +459,61 @@ body, .wand-viewport, .karte, .zone { transition: background-color 600ms ease, b
 .fw-licht input { width: 110px; accent-color: var(--aktion); }
 .fw-eingabe { display: flex; align-items: center; gap: 8px; font-size: 14px; }
 .fw-eingabe input { width: 90px; height: 36px; border: 1px solid var(--linie-stark); border-radius: 8px; padding: 0 8px; font: inherit; }
+
+/* ---------- Runde 4: Beliebt-Etikett, Drop der Woche, Wand-Quiz (erste Vorschläge) ---------- */
+.beliebt { position: relative; display: inline-block; margin: 6px 0 10px; padding-top: 7px; pointer-events: none; }
+.beliebt-nagel { position: absolute; left: 50%; top: 0; width: 7px; height: 7px; margin-left: -3.5px; border-radius: 99px; background: radial-gradient(circle at 35% 35%, #d9d4cc, #6f6a63); box-shadow: 0 1px 1px rgba(0,0,0,.35); z-index: 1; }
+.beliebt-zettel { position: relative; display: flex; flex-direction: column; align-items: center; padding: 6px 10px 5px; background: #fffaf0; border: 1px solid rgba(29,28,27,.14); border-radius: 3px; box-shadow: 0 2px 4px rgba(40,25,10,.18); transform-origin: 50% -4px; animation: wc-wackeln 7s ease-in-out infinite; animation-delay: var(--bd, 0s); font: 500 10px/12px var(--mono); letter-spacing: .05em; text-transform: uppercase; color: #1d1c1b; white-space: nowrap; }
+.beliebt-zettel::before { content: ''; position: absolute; left: 50%; top: -6px; width: 1px; height: 6px; background: rgba(29,28,27,.5); }
+.beliebt-zettel strong { font-weight: 700; color: var(--aktion); }
+.beliebt-zettel em { font-style: normal; font-size: 8px; line-height: 10px; margin-top: 2px; padding: 0 4px; border-radius: 2px; background: #f2cf3a; color: #1d1c1b; }
+.beliebt.klein { position: absolute; left: 50%; top: 5px; margin: 0; transform: translateX(-50%); z-index: 2; }
+.beliebt.klein .beliebt-zettel { font-size: 8px; line-height: 10px; padding: 4px 6px 3px; letter-spacing: .04em; }
+.beliebt.klein .beliebt-zettel em { font-size: 7px; line-height: 9px; }
+@media (min-width: 640px) { .beliebt.klein .beliebt-zettel { font-size: 10px; line-height: 12px; padding: 5px 8px 4px; } }
+@keyframes wc-wackeln {
+  0%, 30%, 100% { transform: rotate(0deg); }
+  2% { transform: rotate(10deg); } 5% { transform: rotate(-8deg); } 8% { transform: rotate(6deg); }
+  11% { transform: rotate(-4deg); } 14% { transform: rotate(2.5deg); } 18% { transform: rotate(-1.2deg); } 23% { transform: rotate(.5deg); }
+}
+@media (prefers-reduced-motion: reduce) { .beliebt-zettel { animation: none; } }
+
+.wand-chips { position: fixed; left: 12px; top: 62px; z-index: 10; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.wand-chips.tiefer { top: 120px; }
+@media (min-width: 640px) { .wand-chips { left: 16px; top: 82px; } .wand-chips.tiefer { top: 140px; } }
+.wand-chip { display: inline-flex; align-items: center; gap: 7px; padding: 7px 12px; border-radius: 999px; border: 1px solid var(--linie); font: 500 11px/14px var(--mono); letter-spacing: .05em; text-transform: uppercase; color: var(--tinte); text-decoration: none; }
+.neu-punkt { width: 8px; height: 8px; border-radius: 99px; background: var(--aktion); position: relative; }
+.neu-punkt::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: var(--aktion); animation: wc-puls 1.8s ease-out infinite; }
+@media (prefers-reduced-motion: reduce) { .neu-punkt::after { animation: none; } }
+
+.drop-kopf { margin-top: 4px; }
+.drop-kopf p { margin: 8px 0 0; font-size: 16px; line-height: 24px; }
+.drop-kopf .drop-marke { margin: 0 0 6px; color: var(--aktion); font-size: 11px; line-height: 14px; }
+.drop-kopf .meta { font-size: 13px; line-height: 18px; }
+
+.quiz-seite { min-height: 100vh; min-height: 100dvh; background: var(--papier); }
+.quiz-inhalt { max-width: 640px; margin: 0 auto; padding: 72px 18px 48px; }
+.quiz-fortschritt { display: flex; gap: 6px; margin-bottom: 18px; }
+.quiz-fortschritt span { flex: 1; height: 4px; border-radius: 99px; background: var(--linie); transition: background .3s; }
+.quiz-fortschritt span.fertig { background: var(--tinte); }
+.quiz-fortschritt span.aktiv { background: var(--aktion); }
+.quiz-nr { margin: 0 0 6px; font-size: 11px; line-height: 14px; color: var(--tinte-2); }
+.quiz-frage { font-family: var(--sans); font-weight: 800; font-size: 30px; line-height: 33px; letter-spacing: -0.02em; margin: 0 0 18px; }
+.quiz-optionen { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.quiz-option { position: relative; border: 0; padding: 0; border-radius: 6px; overflow: hidden; background: var(--wand); cursor: pointer; aspect-ratio: 4 / 5; box-shadow: var(--schatten-karte); animation: wc-quiz-rein .4s cubic-bezier(.2,.7,.2,1) both; transition: transform .15s; -webkit-tap-highlight-color: transparent; }
+.quiz-option:active { transform: scale(.97); }
+.quiz-option img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.art-motiv .quiz-option img { object-fit: contain; padding: 14px 14px 34px; }
+.quiz-palette { position: absolute; inset: 0 0 34px; display: flex; }
+.quiz-palette span { flex: 1; }
+.quiz-label { position: absolute; left: 8px; bottom: 8px; padding: 4px 8px; border-radius: 999px; background: rgba(255,255,255,.88); font: 500 11px/14px var(--mono); letter-spacing: .05em; text-transform: uppercase; color: #1d1c1b; }
+@keyframes wc-quiz-rein { from { opacity: 0; transform: translateY(10px); } }
+.quiz-hinweis { margin-top: 16px; text-align: center; }
+.quiz-text { font-size: 17px; line-height: 26px; margin: -6px 0 18px; }
+.quiz-set .wandset-wand { height: 42vh; height: 42dvh; max-height: 420px; }
+.quiz-knoepfe { margin-top: 18px; display: flex; flex-direction: column; }
+.quiz-knoepfe .haendler { flex: none; height: 52px; display: flex; align-items: center; justify-content: center; text-decoration: none; text-transform: uppercase; }
+.quiz-zeile { display: flex; flex-direction: column; }
+@media (min-width: 640px) { .quiz-frage { font-size: 40px; line-height: 44px; } .quiz-optionen { gap: 14px; } }
+
+.detail-kopf .url { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

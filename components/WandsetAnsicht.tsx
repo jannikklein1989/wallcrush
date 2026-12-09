@@ -10,10 +10,12 @@ import { bildGross as bildG } from './MotivDetail';
 import { AR, Extern, Zurueck } from './Icons';
 import { bildGross, bildKlein } from './MotivDetail';
 import { useMerkliste, zeigeToast } from './speicher';
+import { DROP } from '@/lib/drop';
+import { ERGEBNISSE } from '@/lib/quiz';
 
 const MAX = 5;
 
-function Buehne({ a }: { a: Anordnung }) {
+export function Buehne({ a }: { a: Anordnung }) {
   const ref = useRef<HTMLDivElement>(null);
   const [g, setG] = useState({ w: 0, h: 0 });
   useEffect(() => {
@@ -41,11 +43,11 @@ export default function WandsetAnsicht() {
   const [bereit, setBereit] = useState(false);
   useEffect(() => setBereit(true), []);
   // QR-Übergabe vom Rechner: ?ar=1&m=24.29.17&a=salon&b=150 bringt die Auswahl mit
-  const [uebergabe, setUebergabe] = useState<{ ids: string[]; a?: string; b?: number } | null>(null);
+  const [uebergabe, setUebergabe] = useState<{ ids: string[]; a?: string; b?: number; von?: string; s?: string } | null>(null);
   useEffect(() => {
     const q = new URLSearchParams(location.search);
     const m = q.get('m');
-    if (m) setUebergabe({ ids: m.split('.').map((x) => `poster-${x.padStart(2, '0')}`), a: q.get('a') ?? undefined, b: Number(q.get('b')) || undefined });
+    if (m) setUebergabe({ ids: m.split('.').map((x) => `poster-${x.padStart(2, '0')}`), a: q.get('a') ?? undefined, b: Number(q.get('b')) || undefined, von: q.get('von') ?? undefined, s: q.get('s') ?? undefined });
   }, []);
   const quelle = uebergabe?.ids ?? ids;
   const motive = useMemo(
@@ -65,6 +67,9 @@ export default function WandsetAnsicht() {
     if (new URLSearchParams(location.search).get('ar') === '1') setAr(true);
   }, [uebergabe, liste.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const quiz = uebergabe?.von === 'quiz' && uebergabe.s ? ERGEBNISSE[uebergabe.s] : undefined;
+  const kopfTitel = uebergabe?.von === 'drop' ? `Drop der Woche · KW ${DROP.kw}` : quiz ? `Dein Quiz-Set: ${quiz.typ}` : 'Dein Wandset';
+
   const onScroll = () => {
     const el = buehneRef.current;
     if (el) setAktiv(Math.round(el.scrollLeft / el.clientWidth));
@@ -75,7 +80,7 @@ export default function WandsetAnsicht() {
     <div className="wandset-seite">
       <header className="detail-kopf">
         <Link className="icon-knopf ohne-rand" aria-label="Zurück zur Wand" href="/"><Zurueck /></Link>
-        <span className="url">Dein Wandset</span>
+        <span className="url">{kopfTitel}</span>
         <span />
       </header>
 
@@ -103,7 +108,22 @@ export default function WandsetAnsicht() {
           )}
 
           <div className="wandset-info">
-            <h1 className="detail-titel">{liste[aktiv]?.name ?? 'Dein Wandset'}</h1>
+            {uebergabe?.von === 'drop' && (
+              <div className="drop-kopf">
+                <p className="etikett drop-marke">Drop der Woche · KW {DROP.kw} · {DROP.zeitraum}</p>
+                <h1 className="detail-titel">{DROP.name}</h1>
+                <p>{DROP.text}</p>
+                <p className="meta">Kuratiert von Wallcrush · Anordnung: {liste[aktiv]?.name}</p>
+              </div>
+            )}
+            {quiz && (
+              <div className="drop-kopf">
+                <p className="etikett drop-marke">Dein Quiz-Ergebnis</p>
+                <h1 className="detail-titel">{quiz.typ}</h1>
+                <p className="meta">Anordnung: {liste[aktiv]?.name} · <Link href={`/quiz/?ergebnis=${uebergabe?.s}`}>zum Ergebnis</Link></p>
+              </div>
+            )}
+            {!uebergabe?.von && <h1 className="detail-titel">{liste[aktiv]?.name ?? 'Dein Wandset'}</h1>}
             <p className="meta">
               {motive.length} Motive · Wischen für weitere Anordnungen
               {!uebergabe && ids.length > MAX ? ` · die ${MAX} zuletzt gemerkten` : ''}
