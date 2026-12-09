@@ -1,14 +1,15 @@
 'use client';
 /**
  * Wisch-Galerie im Hauptbild der Motivansicht (erster Vorschlag):
- * 1) Motiv pur  2) mit Rahmen (Farbe wählbar, geteilt mit AR)  3) im Raum (echte Größe, Platzhalter-Raum)
+ * 1) Motiv pur  2) mit Rahmen (Farbe wählbar, geteilt mit AR)  3) im Raum (wählbare Raumart und Fotovariante)
  * Das erste Bild ist zugleich Ziel des Öffnen-Übergangs (ref).
  */
 import { forwardRef, useEffect, useRef, useState } from 'react';
 import { RAHMEN, type RahmenId } from '@/lib/ar-modell';
-import { BILD_KANTE_CM, RAEUME, startRaum } from '@/lib/raeume';
+import { BILD_KANTE_CM, RAUMGRUPPEN, startRaum } from '@/lib/raeume';
 import type { Motiv } from '@/lib/typen';
 import Link from 'next/link';
+import { Zurueck } from './Icons';
 import { aehnliche } from '@/lib/daten';
 
 const bildGross = (m: Motiv) => `/motive/gross/${m.id}.webp`;
@@ -44,15 +45,20 @@ const MotivGalerie = forwardRef<HTMLImageElement, { motiv: Motiv; bildVersteckt?
   const [rahmen, setRahmen] = useState<RahmenId>('schwarz');
   const leiste = useRef<HTMLDivElement>(null);
   const r = m.w / m.h;
-  const [raumNr, setRaumNr] = useState(() => startRaum(m.id));
-  const raum = RAEUME[raumNr];
+  const [auswahl, setAuswahl] = useState(() => startRaum(m.id));
+  const gruppe = RAUMGRUPPEN[auswahl.gruppe];
+  const raum = gruppe.varianten[auswahl.nr];
+  const blaettere = (schritt: number) => setAuswahl((alt) => {
+    const anzahl = RAUMGRUPPEN[alt.gruppe].varianten.length;
+    return { ...alt, nr: (alt.nr + schritt + anzahl) % anzahl };
+  });
 
   useEffect(() => {
     const g = localStorage.getItem('wc-rahmen');
     if (g && g !== 'ohne' && RAHMEN.some((x) => x.id === g)) setRahmen(g as RahmenId);
   }, []);
   // Neues Motiv: zurück auf Bild 1
-  useEffect(() => { leiste.current?.scrollTo({ left: 0 }); setIndex(0); setRaumNr(startRaum(m.id)); }, [m.id]);
+  useEffect(() => { leiste.current?.scrollTo({ left: 0 }); setIndex(0); setAuswahl(startRaum(m.id)); }, [m.id]);
 
   const waehle = (id: RahmenId) => { setRahmen(id); try { localStorage.setItem('wc-rahmen', id); } catch {} };
   const geheZu = (i: number) => {
@@ -101,18 +107,18 @@ const MotivGalerie = forwardRef<HTMLImageElement, { motiv: Motiv; bildVersteckt?
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  const buehneB = Math.max(fl.w, fl.h * 0.8);
+  const buehneB = Math.min(fl.w, fl.h * 0.8);
   const zielCm = galerie ? galerieBreiteCm / ANTEIL_GALERIE : wCm / ANTEIL_EINZEL;
   const startZoom = buehneB ? Math.min(ZOOM_MAX, Math.max(1, (fl.w * raum.wandBreiteCm) / (buehneB * zielCm))) : 1;
-  const [zoom, setZoom] = useState<number | null>(null); // null = Startzoom
-  useEffect(() => setZoom(null), [m.id, galerie, raumNr]);
+  const [zoom, setZoom] = useState<number | null>(1); // null = Nahansicht
+  useEffect(() => setZoom(1), [m.id, raum.foto]);
   const z = zoom ?? startZoom;
   const fx = raum.mitteX / 100;
   const fy = 1 - mitteYvonUnten / 100;
   const sw = buehneB * z;
   const sh = sw * 1.25;
-  const tx = Math.min(0, Math.max(fl.w - sw, fl.w / 2 - fx * sw));
-  const ty = Math.min(0, Math.max(fl.h - sh, fl.h * ZIEL_Y - fy * sh));
+  const tx = sw < fl.w ? (fl.w - sw) / 2 : Math.min(0, Math.max(fl.w - sw, fl.w / 2 - fx * sw));
+  const ty = sh < fl.h ? (fl.h - sh) / 2 : Math.min(0, Math.max(fl.h - sh, fl.h * ZIEL_Y - fy * sh));
   const herangezoomt = z > 1.05;
 
   // Pinch-Zoom mit zwei Fingern (ein Finger wischt weiter durch die Galerie)
@@ -145,7 +151,7 @@ const MotivGalerie = forwardRef<HTMLImageElement, { motiv: Motiv; bildVersteckt?
 
   return (
     <div className="galerie" style={{ ['--r' as string]: r }}>
-      <div className="galerie-leiste" ref={leiste} onScroll={onScroll} aria-roledescription="Karussell" aria-label="Ansichten des Motivs">
+      <div className={`galerie-leiste${index === 2 ? ' zeigt-raum' : ''}`} ref={leiste} onScroll={onScroll} aria-roledescription="Karussell" aria-label="Ansichten des Motivs">
         <div className="galerie-folie" aria-label="Motiv">
           <img
             ref={bildRef}
@@ -180,16 +186,21 @@ const MotivGalerie = forwardRef<HTMLImageElement, { motiv: Motiv; bildVersteckt?
               <Gerahmt m={m} rahmen={rahmen} klasse="im-raum" />
             </div>
           </div>
-          <button className="raum-wechsel" onClick={() => setRaumNr((n) => (n + 1) % RAEUME.length)} aria-label="Anderen Raum zeigen">
-            {raum.name} ↻
-          </button>
+          <div className="raum-wechsel" role="group" aria-label="Raumvarianten">
+            <button type="button" aria-label="Vorherige Raumvariante" onClick={() => blaettere(-1)}><Zurueck size={16} /></button>
+            <span className="raum-aktuell" aria-live="polite" aria-atomic="true">
+              <strong>{raum.name}</strong>
+              <small>{gruppe.name} · {auswahl.nr + 1}/{gruppe.varianten.length}</small>
+            </span>
+            <button type="button" aria-label="Nächste Raumvariante" onClick={() => blaettere(1)}><Zurueck size={16} /></button>
+          </div>
           <button className="raum-zoom" onClick={() => setZoom(herangezoomt ? 1 : null)} aria-label={herangezoomt ? 'Ganzen Raum zeigen' : 'Näher ran'}>
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" strokeWidth="2.6" /><path d="M15.5 15.5 21 21" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" /><path d={herangezoomt ? 'M7.5 10.5h6' : 'M7.5 10.5h6M10.5 7.5v6'} stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" /></svg>
           </button>
           <button className="raum-galerie-schalter" aria-pressed={galerie} onClick={() => setGalerie((g) => !g)}>
             {galerie ? 'Nur dieses Bild' : 'Als Galeriewand'}
           </button>
-          <span className="raum-mass">{Math.round(wCm)} × {Math.round(hCm)} cm · echte Größe</span>
+          <span className="raum-mass">{Math.round(wCm)} × {Math.round(hCm)} cm</span>
         </div>
       </div>
 
@@ -209,6 +220,12 @@ const MotivGalerie = forwardRef<HTMLImageElement, { motiv: Motiv; bildVersteckt?
           </div>
         )}
       </div>
+      {index === 2 && (
+        <div className="raum-arten" role="group" aria-label="Raumart wählen">
+          {RAUMGRUPPEN.map((g, i) => <button key={g.name} type="button" aria-pressed={auswahl.gruppe === i}
+            onClick={() => { if (i !== auswahl.gruppe) setAuswahl({ gruppe: i, nr: 0 }); }}>{g.name}</button>)}
+        </div>
+      )}
     </div>
   );
 });
