@@ -93,6 +93,15 @@ export const NeuPlatzieren = ({ size }: P) => (
   </svg>
 );
 
+/** Foto (AR): Kamera, gefüllt mit Linse */
+export const Foto = ({ size }: P) => (
+  <svg {...svg(size)}>
+    <path fill="currentColor" d="M8.6 4.5c.4-.6 1-1 1.7-1h3.4c.7 0 1.3.4 1.7 1l.9 1.5H19a3 3 0 0 1 3 3v8.5a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V9a3 3 0 0 1 3-3h2.7z" />
+    <circle cx="12" cy="13" r="4.6" style={{ fill: 'var(--icon-loch, #3a3633)' }} />
+    <circle cx="12" cy="13" r="2.6" fill="currentColor" />
+  </svg>
+);
+
 /* ---------- Trust-Icons (gleicher Stil) ---------- */
 export const Versand = ({ size }: P) => (
   <svg {...svg(size)} fill="currentColor">

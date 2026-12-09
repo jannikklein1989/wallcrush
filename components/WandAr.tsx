@@ -14,7 +14,8 @@ import type * as THREEType from 'three';
 import { baueGruppe, RAHMEN, tafelnEinzel, tafelnSet, type RahmenId, type Tafel } from '@/lib/ar-modell';
 import type { Anordnung } from '@/lib/wandset';
 import type { Motiv } from '@/lib/typen';
-import { NeuPlatzieren, Schliessen, ZielKreuz, Zurueck } from './Icons';
+import { Foto, NeuPlatzieren, Schliessen, ZielKreuz, Zurueck } from './Icons';
+import { arFoto } from '@/lib/ar-foto';
 
 export type WandArWahl = { auswahl: number; kante: number; setBreite: number; rahmen: RahmenId };
 export type WandArHandle = { start: (wahl: WandArWahl) => Promise<boolean> };
@@ -65,6 +66,31 @@ const WandAr = forwardRef<WandArHandle, Props>(function WandAr({ einzelbilder, w
   const [phase, setPhase] = useState<Phase>('aus');
   const [wahl, setWahl] = useState<WandArWahl>({ auswahl: 0, kante: 60, setBreite: 150, rahmen: 'ohne' });
   const [hinweis, setHinweis] = useState<string | null>(null);
+  const [foto, setFoto] = useState<{ blob: Blob; url: string } | null>(null);
+  const [blitz, setBlitz] = useState(false);
+  const fotoMachen = () => {
+    e.current.fotoAnfrage = true;
+    setBlitz(true);
+    navigator.vibrate?.(12);
+    window.setTimeout(() => setBlitz(false), 260);
+  };
+  const fotoName = () => `wallcrush-${new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '')}.jpg`;
+  const fotoSpeichern = () => {
+    if (!foto) return;
+    const a = document.createElement('a');
+    a.href = foto.url; a.download = fotoName();
+    document.body.appendChild(a); a.click(); a.remove();
+    zeigeHinweis('Gespeichert. Du findest es in Fotos unter „Downloads“.', 3000);
+  };
+  const fotoTeilen = async () => {
+    if (!foto) return;
+    const datei = new File([foto.blob], fotoName(), { type: 'image/jpeg' });
+    try {
+      if (navigator.canShare?.({ files: [datei] })) await navigator.share({ files: [datei], title: 'Wallcrush', text: 'So sähe es bei mir aus.' });
+      else fotoSpeichern();
+    } catch { /* abgebrochen */ }
+  };
+  const fotoWeg = () => { if (foto) URL.revokeObjectURL(foto.url); setFoto(null); };
   const [laedt, setLaedt] = useState(false);
   const log = useRef(onLog);
   log.current = onLog;
@@ -97,6 +123,8 @@ const WandAr = forwardRef<WandArHandle, Props>(function WandAr({ einzelbilder, w
     hud?: HTMLElement | null;
     letzteEingabe?: string;
     modellGroesse: { w: number; h: number };
+    fotoAnfrage?: boolean;
+    binding?: { getCameraImage: (c: unknown) => WebGLTexture | null };
   }>({ phase: 'aus', finger: null, keineWandSeit: 0, modellGroesse: { w: 0.4, h: 0.6 } });
 
   const setzePhase = (p: Phase) => { e.current.phase = p; setPhase(p); };
@@ -212,7 +240,7 @@ const WandAr = forwardRef<WandArHandle, Props>(function WandAr({ einzelbilder, w
       // Als Erstes, solange der Tipp noch als Nutzeraktion zählt
       session = (await xr.requestSession('immersive-ar', {
         requiredFeatures: ['hit-test'],
-        optionalFeatures: ['dom-overlay', 'light-estimation', 'local'],
+        optionalFeatures: ['dom-overlay', 'light-estimation', 'local', 'camera-access'],
         domOverlay: { root: overlayRef.current },
       } as XRSessionInit)) as XRS;
     } catch (err) {
@@ -415,6 +443,24 @@ const WandAr = forwardRef<WandArHandle, Props>(function WandAr({ einzelbilder, w
         x.hud.textContent = `Phase ${x.phase} · Eingabe ${x.letzteEingabe ?? '–'} · XR-Finger ${x.xrFinger ? 'ja' : 'nein'} · DOM-Finger ${x.finger ? 'ja' : 'nein'} · Strahl ${strahl ? 'ja' : 'nein'} · Wand-N ${x.wandN ? x.wandN.toArray().map((v) => v.toFixed(2)).join(',') : '–'}`;
       }
       renderer.render(szene, kamera);
+
+      // AR-Foto: Kamerabild + Poster, nur innerhalb des Frames möglich
+      if (x.fotoAnfrage && raum) {
+        x.fotoAnfrage = false;
+        let bild: HTMLCanvasElement | null = null;
+        try {
+          const B = (window as unknown as { XRWebGLBinding?: new (s: XRSession, gl: WebGLRenderingContext | WebGL2RenderingContext) => { getCameraImage: (c: unknown) => WebGLTexture | null } }).XRWebGLBinding;
+          if (B && !x.binding) x.binding = new B(session, renderer.getContext());
+          if (x.binding) bild = arFoto({ T, renderer, szene, frame, raum, binding: x.binding, xrKamera: x.cam!, ausblenden: [x.ziel] });
+        } catch (err) {
+          log.current?.(`AR-Foto fehlgeschlagen: ${err}`);
+        }
+        if (bild) {
+          bild.toBlob((blob) => { if (blob) setFoto({ blob, url: URL.createObjectURL(blob) }); }, 'image/jpeg', 0.9);
+        } else {
+          zeigeHinweis('Dein Handy gibt das Kamerabild nicht frei. Mach einen Screenshot: Power + Leiser gleichzeitig.', 4500);
+        }
+      }
     });
     return true;
   }, [baueModell, platzieren, onEnde, zeigeHinweis]);
@@ -484,7 +530,10 @@ const WandAr = forwardRef<WandArHandle, Props>(function WandAr({ einzelbilder, w
       <div className="xr-oben" data-ui>
         <button className="xr-rund" aria-label="AR beenden" onClick={beenden}><Schliessen size={22} /></button>
         {phase === 'platziert' && (
-          <button className="xr-rund" aria-label="Neu platzieren" onClick={neuPlatzieren}><NeuPlatzieren size={24} /></button>
+          <div className="xr-rechts">
+            <button className="xr-rund" aria-label="Foto machen" onClick={fotoMachen}><Foto size={24} /></button>
+            <button className="xr-rund" aria-label="Neu platzieren" onClick={neuPlatzieren}><NeuPlatzieren size={24} /></button>
+          </div>
         )}
       </div>
 
@@ -535,6 +584,17 @@ const WandAr = forwardRef<WandArHandle, Props>(function WandAr({ einzelbilder, w
         </div>
       )}
 
+      {blitz && <div className="xr-blitz" aria-hidden="true" />}
+      {foto && (
+        <div className="xr-foto" data-ui role="dialog" aria-label="Dein AR-Foto">
+          <img src={foto.url} alt="Dein Foto mit dem Bild an der Wand" />
+          <div className="xr-foto-knoepfe">
+            <button className="xr-aufhaengen" onClick={fotoSpeichern}>Speichern</button>
+            <button className="xr-foto-zweit" onClick={fotoTeilen}>Teilen</button>
+            <button className="xr-rund klein" aria-label="Foto schließen" onClick={fotoWeg}><Schliessen size={18} /></button>
+          </div>
+        </div>
+      )}
       {hinweis && <div className="xr-toast" role="status">{hinweis}</div>}
       {phase !== 'aus' && typeof location !== 'undefined' && location.search.includes('debug=ar') && (
         <div className="xr-hud" ref={(el) => { e.current.hud = el; }} />
