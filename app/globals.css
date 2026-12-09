@@ -25,47 +25,12 @@
   --t-hover: 500ms;
   --u: 104px; /* spalte-handy */
   --ziel: 44px;
-  color-scheme: light dark;
+  color-scheme: light;
 }
 @media (min-width: 640px) {
   :root { --u: 160px; } /* spalte-desktop */
 }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-licht='tag']) {
-    --wand: #1c1b19;
-    --papier: #252320;
-    --papier-weiss: #2d2a27;
-    --tinte: #f1eee8;
-    --tinte-2: #b4aea5;
-    --auf-tinte: #161514;
-    --linie: #45413c;
-    --linie-stark: #8a847b;
-    --fokus: #8ab4ff;
-    --gemerkt: #ff8a80;
-    --scrim: rgba(0, 0, 0, 0.6);
-    --wand-glas: rgba(28, 27, 25, 0.86);
-    --schatten-karte: 0 1px 2px rgba(0, 0, 0, 0.5), 0 10px 18px -8px rgba(0, 0, 0, 0.7);
-    --schatten-gehoben: 0 2px 4px rgba(0, 0, 0, 0.5), 0 22px 34px -14px rgba(0, 0, 0, 0.8);
-  }
-}
-:root[data-licht='abend'] {
-    --wand: #1c1b19;
-    --papier: #252320;
-    --papier-weiss: #2d2a27;
-    --tinte: #f1eee8;
-    --tinte-2: #b4aea5;
-    --auf-tinte: #161514;
-    --linie: #45413c;
-    --linie-stark: #8a847b;
-    --fokus: #8ab4ff;
-    --gemerkt: #ff8a80;
-    --scrim: rgba(0, 0, 0, 0.6);
-    --wand-glas: rgba(28, 27, 25, 0.86);
-    --schatten-karte: 0 1px 2px rgba(0, 0, 0, 0.5), 0 10px 18px -8px rgba(0, 0, 0, 0.7);
-    --schatten-gehoben: 0 2px 4px rgba(0, 0, 0, 0.5), 0 22px 34px -14px rgba(0, 0, 0, 0.8);
-  color-scheme: dark;
-}
-:root[data-licht='tag'] { color-scheme: light; }
+
 
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; }
@@ -126,7 +91,7 @@ button { font: inherit; color: inherit; }
 .stil-chip button { width: 36px; height: 36px; border: 0; background: none; border-radius: 999px; cursor: pointer; display: grid; place-items: center; }
 @media (min-width: 640px) { .stil-chip { left: 16px; top: 86px; } }
 .pille {
-  position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 10;
+  position: fixed; left: 50%; bottom: calc(86px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 10;
   background: var(--tinte); color: var(--auf-tinte); font-size: 14px; line-height: 20px; font-weight: 500;
   padding: 10px 16px; border-radius: 999px; white-space: nowrap; pointer-events: none;
   transition: opacity 400ms ease;
@@ -310,32 +275,12 @@ html:has(.wand-viewport), html:has(.wand-viewport) body { overflow: hidden; heig
   .wandset-wand { height: 62vh; max-height: 640px; }
 }
 
-/* Stilwelt-Zonen (Vorschlag): leicht anderer Wandton je Zone, weich ineinander */
-.zone { position: absolute; top: 0; bottom: 0; pointer-events: none;
-  background: color-mix(in srgb, var(--wand) 90%, var(--zt));
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
-          mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); }
+/* Stilwelt-Bereiche (9.12.): Pastellflächen hinter den Karten, siehe lib/wand.ts FLAECHEN */
+.flaeche { position: absolute; pointer-events: none; }
 .zone-name { position: absolute; transform: translateX(-50%); z-index: 2; pointer-events: none; white-space: nowrap;
   font-family: var(--mono); font-size: 12px; line-height: 16px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.08em; color: var(--tinte);
   padding: 6px 14px; border-radius: 999px; background: var(--wand-glas); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
 @media (min-width: 640px) { .zone-name { font-size: 13px; line-height: 18px; padding: 8px 16px; } }
-
-/* Mini-Karte: leuchtet beim Ziehen kurz auf */
-.minikarte { position: fixed; right: 12px; top: 64px; z-index: 10; width: 96px; padding: 6px; border-radius: 12px;
-  opacity: 0; transform: translateY(-4px); transition: opacity 400ms ease, transform 400ms ease; pointer-events: none; }
-.minikarte.sichtbar { opacity: 1; transform: none; transition-duration: 150ms; }
-.mk-feld { position: relative; width: 100%; overflow: hidden; border-radius: 4px; }
-.mk-zone { position: absolute; top: 0; bottom: 0; }
-.mk-ausschnitt { position: absolute; border: 2px solid var(--tinte); border-radius: 2px; }
-.mk-name { display: block; margin-top: 4px; font-size: 11px; line-height: 14px; font-weight: 500; text-align: center; color: var(--tinte); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-@media (min-width: 640px) { .minikarte { right: 16px; top: 72px; width: 128px; } .mk-name { font-size: 12px; } }
-
-/* Licht im Raum (Vorschlag) */
-body, .wand-viewport, .karte, .zone { transition: background-color 600ms ease, box-shadow 600ms ease; }
-.licht-schein { position: fixed; inset: 0; z-index: 1; pointer-events: none; transition: opacity 600ms ease;
-  background: radial-gradient(ellipse 90% 70% at 30% -10%, rgba(255, 255, 255, 0.22), transparent 70%); }
-@media (prefers-color-scheme: dark) { :root:not([data-licht='tag']) .licht-schein { background: radial-gradient(ellipse 80% 65% at 50% -5%, rgba(255, 196, 120, 0.16), transparent 70%); } }
-:root[data-licht='abend'] .licht-schein { background: radial-gradient(ellipse 80% 65% at 50% -5%, rgba(255, 196, 120, 0.16), transparent 70%); }
 
 /* Ähnliches wandert heran (Vorschlag) */
 @keyframes heran { from { transform: translate(var(--vx), var(--vy)) scale(0.85); opacity: 0; } to { transform: none; opacity: 1; } }
@@ -343,7 +288,7 @@ body, .wand-viewport, .karte, .zone { transition: background-color 600ms ease, b
 @media (prefers-reduced-motion: reduce) { .karte.heran { animation: none; } }
 
 /* Hinweis Wandset / AR (Vorschlag) */
-.angebot { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(68px + env(safe-area-inset-bottom)); z-index: 12;
+.angebot { position: fixed; left: 0; right: 0; margin: 0 auto; bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 12;
   width: min(360px, calc(100vw - 24px)); padding: 14px 16px; border-radius: 16px; background: var(--papier-weiss); box-shadow: var(--schatten-gehoben);
   font-size: 14px; line-height: 20px; animation: heran 500ms var(--kurve-weich) both; --vx: 0; --vy: 12px; }
 .angebot p { margin: 0 0 10px; }
@@ -452,10 +397,6 @@ body, .wand-viewport, .karte, .zone { transition: background-color 600ms ease, b
 }
 @media (prefers-reduced-motion: reduce) { .beliebt-zettel { animation: none; } }
 
-.wand-chips { position: fixed; left: 12px; top: 62px; z-index: 10; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
-.wand-chips.tiefer { top: 120px; }
-@media (min-width: 640px) { .wand-chips { left: 16px; top: 82px; } .wand-chips.tiefer { top: 140px; } }
-.wand-chip { display: inline-flex; align-items: center; gap: 7px; padding: 7px 12px; border-radius: 999px; border: 1px solid var(--linie); font: 500 11px/14px var(--mono); letter-spacing: .05em; text-transform: uppercase; color: var(--tinte); text-decoration: none; }
 .neu-punkt { width: 8px; height: 8px; border-radius: 99px; background: var(--aktion); position: relative; }
 .neu-punkt::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: var(--aktion); animation: wc-puls 1.8s ease-out infinite; }
 @media (prefers-reduced-motion: reduce) { .neu-punkt::after { animation: none; } }
@@ -538,3 +479,10 @@ body, .wand-viewport, .karte, .zone { transition: background-color 600ms ease, b
 .xr-foto img { max-width: 100%; max-height: 68vh; border-radius: 14px; box-shadow: 0 10px 40px rgba(0,0,0,.5); }
 .xr-foto-knoepfe { display: flex; align-items: center; gap: 10px; }
 .xr-foto-zweit { height: 56px; padding: 0 22px; border: 2px solid rgba(255,255,255,.8); border-radius: 999px; background: transparent; color: #fff; font: 800 16px/20px var(--sans); text-transform: uppercase; letter-spacing: .06em; }
+
+/* Icon-Leiste unten (9.12., erster Vorschlag): ersetzt Zum-Start, Impressum, Chips und Mini-Karte */
+.wand-leiste { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 10; display: flex; gap: 4px; padding: 6px; border-radius: 999px; border: 1px solid var(--linie); box-shadow: 0 6px 20px -8px rgba(29,28,27,.35); --icon-loch: var(--wand-glas-fest, #f1eee9); }
+.wand-leiste a, .wand-leiste button { position: relative; width: 52px; height: 48px; border: 0; border-radius: 999px; background: none; color: var(--tinte); display: grid; place-items: center; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background .15s, transform .12s; }
+.wand-leiste a:active, .wand-leiste button:active { transform: scale(.92); background: rgba(29,28,27,.08); }
+.wand-leiste .neu-punkt { position: absolute; top: 9px; right: 11px; width: 8px; height: 8px; box-shadow: 0 0 0 2px var(--wand); }
+@media (min-width: 640px) { .wand-leiste { bottom: 20px; } .wand-leiste a, .wand-leiste button { width: 60px; height: 52px; } }

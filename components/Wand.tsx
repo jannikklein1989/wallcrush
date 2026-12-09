@@ -10,14 +10,14 @@ import Link from 'next/link';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { MOTIVE, aehnliche, motivPerSlug, stilName } from '@/lib/daten';
 import type { Motiv } from '@/lib/typen';
-import { KARTEN, WAND_BREITE, WAND_HOEHE, ZONEN, karteNaheStart, punktFuerMotiv, startpunkt, zoneBei, type Karte } from '@/lib/wand';
+import { FLAECHEN, KARTEN, NAMENSSCHILDER, WAND_BREITE, WAND_HOEHE, karteNaheStart, punktFuerMotiv, startpunkt, type Karte } from '@/lib/wand';
+import { INSTAGRAM_URL } from '@/lib/sozial';
+import ArSheet from './ArSheet';
 import { BELIEBT } from '@/lib/beliebt';
 import { DROP, dropLink } from '@/lib/drop';
 import BeliebtEtikett from './BeliebtEtikett';
 
-// Wandton je Zone (Vorschlag): wird zu 10 % in die Wandfarbe gemischt
-const ZONEN_TON = ['#d9475f', '#4a6fa5', '#e0a23a', '#3f8f6b', '#a0522d'];
-import { Herz, Mond, Schliessen, Sonne, Wandset, ZielKreuz } from './Icons';
+import { Drop, Foto, Herz, Instagram, Quiz, Schliessen, Wandset, Zufall } from './Icons';
 import MotivDetail, { bildKlein } from './MotivDetail';
 import { reduzierteBewegung, useMerkliste } from './speicher';
 
@@ -44,14 +44,17 @@ function bezier(x1: number, y1: number, x2: number, y2: number) {
 }
 const kurveWeich = bezier(0.3, 0.7, 0.2, 1);
 
-// „Gerade beliebt in …“ (Demo): je Motiv nur auf der Karte, die dem Start am nächsten liegt
-const BELIEBT_KARTEN: Record<string, string> = Object.fromEntries(
-  BELIEBT.map((b) => {
+// „Gerade beliebt in …“ (Demo): je Motiv die Karte nahe dem Start, höchstens 3 und mit Abstand, damit die Wand ruhig bleibt
+const BELIEBT_KARTEN: Record<string, string> = (() => {
+  const gewaehlt: { k: Karte; stadt: string }[] = [];
+  for (const b of BELIEBT) {
+    if (gewaehlt.length >= 3) break;
     const m = MOTIVE.find((x) => x.id === b.motivId);
     const k = m && karteNaheStart(m.slug);
-    return [k?.key ?? '', b.stadt];
-  }).filter(([k]) => k),
-);
+    if (k && gewaehlt.every((g) => Math.hypot(g.k.x - k.x, g.k.y - k.y) > 3.5)) gewaehlt.push({ k, stadt: b.stadt });
+  }
+  return Object.fromEntries(gewaehlt.map((g) => [g.k.key, g.stadt]));
+})();
 
 export default function Wand({ stil }: { stil?: string }) {
   const viewRef = useRef<HTMLDivElement>(null);
@@ -63,14 +66,8 @@ export default function Wand({ stil }: { stil?: string }) {
   const u = useRef(104);
   const anim = useRef<number | null>(null);
   const unterdrueckeKlick = useRef(false);
-  const fernVomStart = useRef(false);
-  const mkRef = useRef<HTMLDivElement>(null);
-  const mkAusschnitt = useRef<HTMLDivElement>(null);
-  const mkName = useRef<HTMLSpanElement>(null);
-  const mkTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const [bereit, setBereit] = useState(false);
-  const [zeigeZumStart, setZeigeZumStart] = useState(false);
   const [pille, setPille] = useState<'aus' | 'an' | 'weg'>('aus');
   const [chip, setChip] = useState(!!stil);
   const [gedimmt, setGedimmt] = useState(false);
@@ -79,25 +76,6 @@ export default function Wand({ stil }: { stil?: string }) {
   const [blass, setBlass] = useState(false);
   const [sheet, setSheet] = useState(false);
   const { ids: gemerkt } = useMerkliste();
-
-  // ---------- Licht im Raum (Vorschlag) ----------
-  const [abend, setAbend] = useState(false);
-  useEffect(() => {
-    const mq = window.matchMedia('(prefers-color-scheme: dark)');
-    const lies = () => {
-      const l = document.documentElement.dataset.licht;
-      setAbend(l ? l === 'abend' : mq.matches);
-    };
-    lies();
-    mq.addEventListener('change', lies);
-    return () => mq.removeEventListener('change', lies);
-  }, []);
-  const lichtUmschalten = () => {
-    const neu = abend ? 'tag' : 'abend';
-    document.documentElement.dataset.licht = neu;
-    try { localStorage.setItem('wc-licht', neu); } catch {}
-    setAbend(!abend);
-  };
 
   // ---------- Hinweis: Wandset / AR (Vorschlag) ----------
   const [angebot, setAngebot] = useState(false);
@@ -135,21 +113,6 @@ export default function Wand({ stil }: { stil?: string }) {
     const y = Math.max(g.minY, Math.min(0, p.y));
     pos.current = { x, y };
     if (flaecheRef.current) flaecheRef.current.style.transform = `translate3d(${x}px, ${y}px, 0)`;
-    const a = mkAusschnitt.current;
-    if (a) {
-      const W = WAND_BREITE * u.current, H = WAND_HOEHE * u.current;
-      a.style.left = `${(-x / W) * 100}%`;
-      a.style.top = `${(-y / H) * 100}%`;
-      a.style.width = `${Math.min(1, g.vw / W) * 100}%`;
-      a.style.height = `${Math.min(1, g.vh / H) * 100}%`;
-      const name = zoneBei((g.vw / 2 - x) / u.current).name;
-      if (mkName.current && mkName.current.textContent !== name) mkName.current.textContent = name;
-    }
-    const fern = Math.hypot(x - start.current.x, y - start.current.y) > 180;
-    if (fern !== fernVomStart.current) {
-      fernVomStart.current = fern;
-      setZeigeZumStart(fern);
-    }
     return { x, y };
   }, [grenzen]);
 
@@ -181,13 +144,6 @@ export default function Wand({ stil }: { stil?: string }) {
   };
 
   const pilleWeg = useCallback(() => setPille((p) => (p === 'an' ? 'weg' : p)), []);
-
-  // Mini-Karte kurz aufleuchten lassen
-  const zeigeKarte = useCallback(() => {
-    mkRef.current?.classList.add('sichtbar');
-    clearTimeout(mkTimer.current);
-    mkTimer.current = setTimeout(() => mkRef.current?.classList.remove('sichtbar'), 1200);
-  }, []);
 
   // ---------- Start ----------
   useLayoutEffect(() => {
@@ -272,7 +228,6 @@ export default function Wand({ stil }: { stil?: string }) {
         pilleWeg();
       }
       setze({ x: aktiv.px + dx, y: aktiv.py + dy });
-      zeigeKarte();
       aktiv.proben.push({ t: e.timeStamp, x: e.clientX, y: e.clientY });
       if (aktiv.proben.length > 6) aktiv.proben.shift();
     };
@@ -305,7 +260,6 @@ export default function Wand({ stil }: { stil?: string }) {
         const nach = setze({ x: vorher.x + vx * dt, y: vorher.y + vy * dt });
         if (nach.x !== vorher.x + vx * dt) vx = 0; // harter Halt am Rand
         if (nach.y !== vorher.y + vy * dt) vy = 0;
-        zeigeKarte();
         if (Math.hypot(vx, vy) > 0.01) anim.current = requestAnimationFrame(schritt);
         else { anim.current = null; merkePosition(); }
       };
@@ -321,7 +275,6 @@ export default function Wand({ stil }: { stil?: string }) {
       if (e.shiftKey && !dx) { dx = dy; dy = 0; }
       setze({ x: pos.current.x - dx, y: pos.current.y - dy });
       pilleWeg();
-      zeigeKarte();
     };
     const klickFang = (e: MouseEvent) => {
       if (unterdrueckeKlick.current) { e.preventDefault(); e.stopPropagation(); unterdrueckeKlick.current = false; }
@@ -347,7 +300,7 @@ export default function Wand({ stil }: { stil?: string }) {
       el.removeEventListener('scrollend', ende);
       el.removeEventListener('dragstart', dragStart);
     };
-  }, [setze, pilleWeg, zeigeKarte]);
+  }, [setze, pilleWeg]);
 
   // ---------- Tastatur ----------
   const onKeyDown = (e: React.KeyboardEvent) => {
@@ -533,6 +486,32 @@ export default function Wand({ stil }: { stil?: string }) {
     };
   };
 
+  // ---------- Icon-Leiste (erster Vorschlag) ----------
+  const [kamera, setKamera] = useState<Motiv[] | null>(null);
+  const karteInDerMitte = (): Karte | undefined => {
+    const cx = (window.innerWidth / 2 - pos.current.x) / u.current;
+    const cy = (window.innerHeight / 2 - pos.current.y) / u.current;
+    let best: Karte | undefined;
+    let bd = Infinity;
+    for (const k of KARTEN) {
+      const d = Math.hypot(k.x + 0.5 - cx, k.y + k.h / 2 - cy);
+      if (d < bd) { bd = d; best = k; }
+    }
+    return best;
+  };
+  const kameraOeffnen = () => {
+    const k = karteInDerMitte();
+    const m = k ? (ersetzt[k.key]?.motiv ?? k.motiv) : MOTIVE[0];
+    const favs = gemerkt.map((id) => MOTIVE.find((x) => x.id === id)).filter((x): x is Motiv => !!x && x.id !== m.id);
+    setKamera([m, ...favs]);
+  };
+  const zufall = () => {
+    const k = KARTEN[Math.floor(Math.random() * KARTEN.length)];
+    const ziel = { x: window.innerWidth / 2 - (k.x + 0.5) * u.current, y: window.innerHeight / 2 - (k.y + k.h / 2) * u.current };
+    gleite(ziel, 700);
+    setTimeout(() => oeffne(ersetzt[k.key]?.motiv ?? k.motiv, k.key), reduzierteBewegung() ? 50 : 760);
+  };
+
   const stilwelt = stil ? stilName(stil) : null;
   const merkMotive = gemerkt.map((id) => MOTIVE.find((m) => m.id === id)).filter(Boolean) as Motiv[];
 
@@ -556,12 +535,12 @@ export default function Wand({ stil }: { stil?: string }) {
             visibility: bereit ? 'visible' : 'hidden',
           }}
         >
-          {ZONEN.map((z, i) => (
-            <div key={z.stil} className="zone" style={{ left: `calc(${z.x0 - 1} * var(--u))`, width: `calc(${z.x1 - z.x0 + 2} * var(--u))`, ['--zt' as string]: ZONEN_TON[i] }} />
+          {FLAECHEN.map((f, i) => (
+            <div key={i} className="flaeche" style={{ left: `calc(${f.x} * var(--u))`, top: `calc(${f.y} * var(--u))`, width: `calc(${f.w} * var(--u))`, height: `calc(${f.h} * var(--u))`, background: f.farbe }} />
           ))}
-          {ZONEN.flatMap((z) => [0.35, WAND_HOEHE * 0.5].map((y) => (
-            <span key={`${z.stil}-${y}`} className="zone-name" aria-hidden="true" style={{ left: `calc(${(z.x0 + z.x1) / 2} * var(--u))`, top: `calc(${y} * var(--u))` }}>{z.name}</span>
-          )))}
+          {NAMENSSCHILDER.map((z) => (
+            <span key={z.stil} className="zone-name" aria-hidden="true" style={{ left: `calc(${z.x} * var(--u))`, top: `calc(${z.y} * var(--u))` }}>{z.name}</span>
+          ))}
           {KARTEN.map((k0) => {
             const e = ersetzt[k0.key];
             const k = e ? { ...k0, motiv: e.motiv, h: e.motiv.h / e.motiv.w } : k0;
@@ -598,33 +577,15 @@ export default function Wand({ stil }: { stil?: string }) {
         <img src="/logo/kombi.svg" alt="" width={1034} height={116} />
       </Link>
 
-      <div className="licht-schein" aria-hidden="true" />
       <div className="kopf-rechts">
-        <button className="merk-knopf glas" onClick={lichtUmschalten} aria-label={`Licht im Raum: ${abend ? 'Abend' : 'Tag'}. Umschalten`} title="Licht im Raum">
-          {abend ? <Mond size={20} /> : <Sonne size={20} />}
-        </button>
+        <a className="merk-knopf glas" href={INSTAGRAM_URL} target="_blank" rel="noopener" aria-label="Wallcrush auf Instagram">
+          <Instagram size={20} />
+        </a>
         <button className="merk-knopf glas" onClick={() => setSheet(true)} aria-label={`Merkliste, ${gemerkt.length} gemerkt`}>
           <Herz size={20} voll={gemerkt.length > 0} />
           {gemerkt.length > 0 && <span>{gemerkt.length}</span>}
         </button>
       </div>
-
-      <div ref={mkRef} className="minikarte glas" aria-hidden="true">
-        <div className="mk-feld" style={{ aspectRatio: `${WAND_BREITE} / ${WAND_HOEHE}` }}>
-          {ZONEN.map((z, i) => (
-            <div key={z.stil} className="mk-zone" style={{ left: `${(z.x0 / WAND_BREITE) * 100}%`, width: `${((z.x1 - z.x0) / WAND_BREITE) * 100}%`, background: `color-mix(in srgb, var(--wand) 55%, ${ZONEN_TON[i]})` }} />
-          ))}
-          <div ref={mkAusschnitt} className="mk-ausschnitt" />
-        </div>
-        <span ref={mkName} className="mk-name" />
-      </div>
-
-      {!stil && (
-        <div className={`wand-chips${chip && stilwelt ? ' tiefer' : ''}`}>
-          <Link href={dropLink()} className="wand-chip glas"><span className="neu-punkt" aria-hidden="true" />Drop der Woche · KW {DROP.kw}</Link>
-          <Link href="/quiz/" className="wand-chip glas">Wand-Quiz · Welcher Typ bist du?</Link>
-        </div>
-      )}
 
       {chip && stilwelt && (
         <div className="stil-chip glas">
@@ -635,12 +596,15 @@ export default function Wand({ stil }: { stil?: string }) {
 
       {pille !== 'aus' && <div className={`pille${pille === 'weg' ? ' weg' : ''}`} onTransitionEnd={() => setPille('aus')}>Wand ziehen · Motiv antippen</div>}
 
-      {zeigeZumStart && (
-        <button className="zum-start" onClick={() => gleite(start.current, 600)}>
-          <ZielKreuz size={18} /> Zum Start
-        </button>
+      {!offen && (
+        <nav className="wand-leiste glas" aria-label="Entdecken">
+          <Link href={dropLink()} aria-label={`Drop der Woche, KW ${DROP.kw}`} title="Drop der Woche"><Drop size={24} /><span className="neu-punkt" aria-hidden="true" /></Link>
+          <Link href="/quiz/" aria-label="Wand-Quiz: Welcher Wandtyp bist du?" title="Wand-Quiz"><Quiz size={24} /></Link>
+          <button onClick={kameraOeffnen} aria-label="Bild in der Mitte an deiner Wand ansehen (Kamera)" title="An meiner Wand ansehen"><Foto size={24} /></button>
+          <button onClick={zufall} aria-label="Überrasch mich: zufälliges Motiv" title="Überrasch mich"><Zufall size={24} /></button>
+        </nav>
       )}
-      <Link href="/impressum/" className="recht-link glas">Impressum</Link>
+      {kamera && <ArSheet onSchliessen={() => setKamera(null)} einzelbilder={kamera} startModus="einzeln" />}
 
       {angebot && !offen && !sheet && (
         <div className="angebot" role="status">

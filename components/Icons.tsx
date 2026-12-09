@@ -102,6 +102,36 @@ export const Foto = ({ size }: P) => (
   </svg>
 );
 
+/* ---------- Wand-Leiste und Social (9.12.) ---------- */
+export const Instagram = ({ size }: P) => (
+  <svg {...svg(size)}>
+    <rect x="3" y="3" width="18" height="18" rx="5.5" {...S} strokeWidth={2.6} />
+    <circle cx="12" cy="12" r="4" {...S} strokeWidth={2.6} />
+    <circle cx="17.3" cy="6.7" r="1.5" fill="currentColor" />
+  </svg>
+);
+/** Drop der Woche: Flamme */
+export const Drop = ({ size }: P) => (
+  <svg {...svg(size)}>
+    <path fill="currentColor" d="M12.6 2.2c.3 2.7-.8 4.4-2.2 6-1.6 1.8-3.9 3.6-3.9 7A5.5 5.5 0 0 0 12 21a5.5 5.5 0 0 0 5.5-5.5c0-2-.8-3.6-1.8-4.8-.2 1.3-.9 2.3-1.9 2.8.4-3.6-.2-7.9-1.2-11.3z" />
+  </svg>
+);
+/** Wand-Quiz: Sprechblase mit Fragezeichen */
+export const Quiz = ({ size }: P) => (
+  <svg {...svg(size)}>
+    <path fill="currentColor" d="M5 3h14a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3h-6.2l-4.6 3.6c-.6.5-1.2.1-1.2-.6V18H5a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3z" />
+    <path d="M9.6 8.4a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.4v.2" fill="none" style={{ stroke: 'var(--icon-loch, #fff)' }} strokeWidth="2.2" strokeLinecap="round" />
+    <circle cx="12" cy="15.3" r="1.2" style={{ fill: 'var(--icon-loch, #fff)' }} />
+  </svg>
+);
+/** Zufall: Würfel */
+export const Zufall = ({ size }: P) => (
+  <svg {...svg(size)}>
+    <rect x="3" y="3" width="18" height="18" rx="4.5" fill="currentColor" />
+    {[[8, 8], [16, 8], [12, 12], [8, 16], [16, 16]].map(([x, y]) => <circle key={`${x}${y}`} cx={x} cy={y} r="1.7" style={{ fill: 'var(--icon-loch, #fff)' }} />)}
+  </svg>
+);
+
 /* ---------- Trust-Icons (gleicher Stil) ---------- */
 export const Versand = ({ size }: P) => (
   <svg {...svg(size)} fill="currentColor">
