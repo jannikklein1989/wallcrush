@@ -27,6 +27,7 @@ type Props = {
   setBreiten: number[];
   bild: (m: Motiv) => string;
   onLog?: (z: string) => void;
+  onWandfoto: () => void;
   onEnde?: (wahl: WandArWahl) => void;
 };
 type Phase = 'aus' | 'suchen' | 'bereit' | 'platziert';
@@ -38,6 +39,8 @@ type XRS = XRSession & {
 
 const MAX_ABSTAND = 5; // m: weiter entfernte Treffer gelten nicht als „deine“ Wand
 const ECKE_WINKEL = 35; // Grad: ab hier ist es eine andere Wand
+const WAND_MERKEN_MS = 8000;
+const WAND_UMKREIS = 1.5; // Nur den direkten Nachbarbereich des letzten Treffers nutzen.
 const WAND_NORMAL_Y = 0.35; // |n.y| darunter = senkrechte Fläche
 
 export function wandBasis(T: typeof THREEType, n: THREEType.Vector3) {
@@ -61,10 +64,19 @@ function schattenTextur(T: typeof THREEType) {
   return t;
 }
 
-const WandAr = forwardRef<WandArHandle, Props>(function WandAr({ einzelbilder, wandset, modus, kanten, setBreiten, bild, onLog, onEnde }, ref) {
+const WandAr = forwardRef<WandArHandle, Props>(function WandAr({ einzelbilder, wandset, modus, kanten, setBreiten, bild, onLog, onEnde, onWandfoto }, ref) {
   const overlayRef = useRef<HTMLDivElement>(null);
   const [phase, setPhase] = useState<Phase>('aus');
+  const [koerper, setKoerper] = useState<HTMLElement | null>(null);
+  useEffect(() => setKoerper(document.body), []);
+  const [manuell, setManuell] = useState(false);
+  const [abstand, setAbstand] = useState(2);
+  const manuellRef = useRef(false);
+  const abstandRef = useRef(2);
+  const fotoWechsel = useRef(false);
   const [wahl, setWahl] = useState<WandArWahl>({ auswahl: 0, kante: 60, setBreite: 150, rahmen: 'ohne' });
+  const aktuelleWahl = useRef(wahl);
+  aktuelleWahl.current = wahl;
   const [hinweis, setHinweis] = useState<string | null>(null);
   const [foto, setFoto] = useState<{ blob: Blob; url: string } | null>(null);
   const [blitz, setBlitz] = useState(false);
@@ -116,16 +128,17 @@ const WandAr = forwardRef<WandArHandle, Props>(function WandAr({ einzelbilder, w
     cam?: THREEType.PerspectiveCamera;
     finger: { x: number; y: number } | null;
     xrFinger?: XRInputSource | null;
+    letzteWand?: { p: THREEType.Vector3; n: THREEType.Vector3; zeit: number };
     griff?: THREEType.Vector3;
     fingerWand?: { p: THREEType.Vector3; n: THREEType.Vector3; abstand: number } | null;
     dreh2?: { start: number; basis: number } | null;
-    keineWandSeit: number;
+
     hud?: HTMLElement | null;
     letzteEingabe?: string;
     modellGroesse: { w: number; h: number };
     fotoAnfrage?: boolean;
     binding?: { getCameraImage: (c: unknown) => WebGLTexture | null };
-  }>({ phase: 'aus', finger: null, keineWandSeit: 0, modellGroesse: { w: 0.4, h: 0.6 } });
+  }>({ phase: 'aus', finger: null, modellGroesse: { w: 0.4, h: 0.6 } });
 
   const setzePhase = (p: Phase) => { e.current.phase = p; setPhase(p); };
   const zeigeHinweis = useCallback((t: string, ms = 1800) => {
@@ -170,8 +183,13 @@ const WandAr = forwardRef<WandArHandle, Props>(function WandAr({ einzelbilder, w
       // Umriss (Vorschau in echter Größe vor dem Aufhängen)
       x.umriss.clear();
       const mat = new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthTest: false });
+      const kontrast = new T.MeshBasicMaterial({ color: 0x292524, transparent: true, opacity: 0.8, depthTest: false });
       const d = 0.006;
       for (const [px, py, sx, sy] of [[0, gr.y / 2, gr.x + d, d], [0, -gr.y / 2, gr.x + d, d], [-gr.x / 2, 0, d, gr.y], [gr.x / 2, 0, d, gr.y]]) {
+        const rand = new T.Mesh(new T.PlaneGeometry(sx + d, sy + d), kontrast);
+        rand.position.set(px, py, 0.001);
+        rand.renderOrder = 9;
+        x.umriss.add(rand);
         const m = new T.Mesh(new T.PlaneGeometry(sx, sy), mat);
         m.position.set(px, py, 0.002);
         m.renderOrder = 10;
@@ -201,6 +219,11 @@ const WandAr = forwardRef<WandArHandle, Props>(function WandAr({ einzelbilder, w
     const x = e.current;
     if (x.anker) x.anker.visible = false;
     if (x.dreh) x.dreh.rotation.z = 0;
+    x.letzteWand = undefined;
+    x.zielPos = x.zielN = undefined;
+    if (x.ziel) x.ziel.visible = false;
+    manuellRef.current = false;
+    setManuell(false);
     setzePhase('suchen');
   }, []);
 
@@ -239,8 +262,8 @@ const WandAr = forwardRef<WandArHandle, Props>(function WandAr({ einzelbilder, w
     try {
       // Als Erstes, solange der Tipp noch als Nutzeraktion zählt
       session = (await xr.requestSession('immersive-ar', {
-        requiredFeatures: ['hit-test'],
-        optionalFeatures: ['dom-overlay', 'light-estimation', 'local', 'camera-access'],
+        requiredFeatures: ['dom-overlay', 'local'],
+        optionalFeatures: ['hit-test', 'light-estimation', 'camera-access'],
         domOverlay: { root: overlayRef.current },
       } as XRSessionInit)) as XRS;
     } catch (err) {
@@ -253,6 +276,11 @@ const WandAr = forwardRef<WandArHandle, Props>(function WandAr({ einzelbilder, w
     x.T = T;
     x.session = session;
     setWahl(w0);
+    manuellRef.current = false;
+    setManuell(false);
+    fotoWechsel.current = false;
+    x.letzteWand = undefined;
+    x.zielPos = x.zielN = undefined;
     setzePhase('suchen');
 
     const renderer = new T.WebGLRenderer({ alpha: true, antialias: true });
@@ -308,10 +336,32 @@ const WandAr = forwardRef<WandArHandle, Props>(function WandAr({ einzelbilder, w
     Object.assign(x, { anker, dreh, schatten });
     baueModell(w0);
 
-    await renderer.xr.setSession(session as XRSession);
-    const viewer = await session.requestReferenceSpace('viewer');
-    x.hitSource = await session.requestHitTestSource?.({ space: viewer });
-    try { x.tSource = await session.requestHitTestSourceForTransientInput?.({ profile: 'generic-touchscreen' }); } catch { /* optional */ }
+    session.addEventListener('end', () => {
+      renderer.setAnimationLoop(null);
+      x.hitSource?.cancel();
+      x.tSource?.cancel();
+      renderer.dispose();
+      renderer.domElement.remove();
+      Object.assign(x, { session: undefined, renderer: undefined, hitSource: undefined, tSource: undefined, modell: undefined, binding: undefined, fotoAnfrage: false, finger: null, xrFinger: null, dreh2: null });
+      setzePhase('aus');
+      onEnde?.(aktuelleWahl.current);
+      if (fotoWechsel.current) onWandfoto();
+      log.current?.('AR: beendet');
+    });
+
+    try {
+      await renderer.xr.setSession(session);
+    } catch (err) {
+      log.current?.(`AR-Renderer konnte nicht starten: ${err}`);
+      await session.end().catch(() => {});
+      return false;
+    }
+    try {
+      const viewer = await session.requestReferenceSpace('viewer');
+      x.hitSource = await session.requestHitTestSource?.({ space: viewer });
+      x.tSource = await session.requestHitTestSourceForTransientInput?.({ profile: 'generic-touchscreen' });
+    } catch { /* Die manuelle Platzierung braucht keinen Flächentreffer. */ }
+    if (x.session !== session) return false;
 
     session.addEventListener('select', () => { if (x.phase === 'bereit') platzieren(); });
     // Verschieben über die XR-Eingabe selbst (Strahl des Fingers direkt von ARCore), unabhängig von DOM-Touch-Events
@@ -325,18 +375,6 @@ const WandAr = forwardRef<WandArHandle, Props>(function WandAr({ einzelbilder, w
     session.addEventListener('selectend', (ev: XRInputSourceEvent) => {
       if (x.xrFinger === ev.inputSource) { x.xrFinger = null; x.griff = undefined; }
     });
-    session.addEventListener('end', () => {
-      renderer.setAnimationLoop(null);
-      x.hitSource?.cancel();
-      x.tSource?.cancel();
-      renderer.dispose();
-      renderer.domElement.remove();
-      Object.assign(x, { session: undefined, renderer: undefined, hitSource: undefined, tSource: undefined, modell: undefined, finger: null, xrFinger: null, dreh2: null });
-      setzePhase('aus');
-      setWahl((w) => { onEnde?.(w); return w; });
-      log.current?.('AR: beendet');
-    });
-
     const tmpM = new T.Matrix4();
     const tmpQ = new T.Quaternion();
     const nY = new T.Vector3(0, 1, 0);
@@ -348,46 +386,72 @@ const WandAr = forwardRef<WandArHandle, Props>(function WandAr({ einzelbilder, w
       return { p, n };
     };
 
-    renderer.setAnimationLoop((_t: number, frame?: XRFrame) => {
+    const blick = new T.Vector3();
+    renderer.setAnimationLoop((zeit: number, frame?: XRFrame) => {
       if (!frame) return;
       const raum = renderer.xr.getReferenceSpace();
-      const xrCam = renderer.xr.getCamera() as THREEType.ArrayCamera;
-      x.cam = (xrCam.cameras?.[0] as THREEType.PerspectiveCamera) ?? (xrCam as unknown as THREEType.PerspectiveCamera);
-      x.camPos = new T.Vector3().setFromMatrixPosition(x.cam.matrixWorld);
+      const pose = raum ? frame.getViewerPose(raum) : null;
+      const xrCam = renderer.xr.getCamera();
+      x.cam = xrCam.cameras[0] ?? xrCam;
+      x.camPos = new T.Vector3();
+      if (pose) {
+        tmpM.fromArray(pose.transform.matrix);
+        x.camPos.setFromMatrixPosition(tmpM);
+        blick.set(0, 0, -1).transformDirection(tmpM);
+      }
 
-      // 1) Wand in der Bildmitte suchen
-      if ((x.phase === 'suchen' || x.phase === 'bereit') && x.hitSource && raum) {
-        const hits = frame.getHitTestResults(x.hitSource);
+      if (x.phase === 'suchen' || x.phase === 'bereit') {
         let wand: { p: THREEType.Vector3; n: THREEType.Vector3 } | null = null;
+        if (!pose) x.letzteWand = undefined;
+        const hits = pose && !manuellRef.current && x.hitSource ? frame.getHitTestResults(x.hitSource) : [];
         for (const h of hits) {
-          const pose = h.getPose(raum);
-          if (!pose) continue;
-          const w = wandAusPose(pose);
+          const treffer = raum && h.getPose(raum);
+          if (!treffer) continue;
+          const w = wandAusPose(treffer);
           if (Math.abs(w.n.y) < WAND_NORMAL_Y && w.p.distanceTo(x.camPos) < MAX_ABSTAND) {
             if (w.n.dot(x.camPos.clone().sub(w.p)) < 0) w.n.negate(); // Normale zur Kamera
             w.n.y = 0; w.n.normalize(); // Bilder hängen lotrecht
+            const alt = x.letzteWand;
+            if (alt && zeit - alt.zeit < 180 && alt.p.distanceTo(w.p) < 0.15 && alt.n.dot(w.n) > 0.95) {
+              w.p.lerp(alt.p, 0.65);
+              w.n.lerp(alt.n, 0.75).normalize();
+            }
+            x.letzteWand = { ...w, zeit };
             wand = w;
             break;
           }
         }
+        if (pose && manuellRef.current) {
+          // Abstand senkrecht zur Wand. Die Blickhöhe darf vom Bildmittelpunkt abweichen.
+          const horizontal = Math.hypot(blick.x, blick.z);
+          if (horizontal > 0.5) {
+            const n = new T.Vector3(-blick.x / horizontal, 0, -blick.z / horizontal);
+            wand = { p: x.camPos.clone().addScaledVector(blick, abstandRef.current / horizontal), n };
+          }
+        } else if (pose && !wand && !hits.length && x.letzteWand && zeit - x.letzteWand.zeit < WAND_MERKEN_MS) {
+          const letzteWand = x.letzteWand;
+          const schnitt = ebenenTreffer({ o: x.camPos, d: blick }, letzteWand.p, letzteWand.n);
+          if (schnitt && schnitt.t <= MAX_ABSTAND && schnitt.p.distanceTo(letzteWand.p) <= WAND_UMKREIS) {
+            wand = { p: schnitt.p, n: letzteWand.n };
+          }
+        }
         if (wand) {
-          // glätten gegen Zittern
-          x.zielPos = x.zielPos && x.phase === 'bereit' ? x.zielPos.lerp(wand.p, 0.35) : wand.p;
-          x.zielN = x.zielN && x.phase === 'bereit' ? x.zielN.lerp(wand.n, 0.25).normalize() : wand.n;
-          ziel.position.copy(x.zielPos).addScaledVector(x.zielN, 0.003);
-          ziel.quaternion.copy(wandBasis(T, x.zielN));
+          x.zielPos = wand.p;
+          x.zielN = wand.n;
+          ziel.position.copy(wand.p).addScaledVector(wand.n, 0.003);
+          ziel.quaternion.copy(wandBasis(T, wand.n));
           ziel.visible = true;
-          x.keineWandSeit = 0;
-          if (x.phase === 'suchen') setzePhase('bereit');
-        } else if (x.phase === 'bereit') {
-          if (!x.keineWandSeit) x.keineWandSeit = performance.now();
-          if (performance.now() - x.keineWandSeit > 600) { ziel.visible = false; setzePhase('suchen'); }
+          if (x.phase !== 'bereit') setzePhase('bereit');
+        } else {
+          ziel.visible = false;
+          x.zielPos = x.zielN = undefined;
+          if (x.phase !== 'suchen') setzePhase('suchen');
         }
       }
 
       // 2) Finger-Treffer für die Eck-Erkennung merken
       x.fingerWand = null;
-      if (x.tSource && raum && x.phase === 'platziert' && (x.finger || x.xrFinger)) {
+      if (pose && x.tSource && raum && x.phase === 'platziert' && (x.finger || x.xrFinger)) {
         for (const r of frame.getHitTestResultsForTransientInput(x.tSource)) {
           const h = r.results[0];
           const pose = h?.getPose(raum);
@@ -463,7 +527,7 @@ const WandAr = forwardRef<WandArHandle, Props>(function WandAr({ einzelbilder, w
       }
     });
     return true;
-  }, [baueModell, platzieren, onEnde, zeigeHinweis]);
+  }, [baueModell, platzieren, onEnde, onWandfoto, zeigeHinweis]);
 
   useImperativeHandle(ref, () => ({ start }), [start]);
 
@@ -517,13 +581,11 @@ const WandAr = forwardRef<WandArHandle, Props>(function WandAr({ einzelbilder, w
       el.removeEventListener('touchcancel', onEnd);
       el.removeEventListener('beforexrselect', onBeforeSelect);
     };
-  }, []);
+  }, [koerper]);
 
   const istSet = modus === 'set' && !!wandset;
   const motiv = einzelbilder[wahl.auswahl] ?? einzelbilder[0];
 
-  const [koerper, setKoerper] = useState<HTMLElement | null>(null);
-  useEffect(() => setKoerper(document.body), []);
   if (!koerper) return null;
   return createPortal(
     <div ref={overlayRef} className={`xr-overlay${phase === 'aus' ? ' aus' : ''}`} aria-hidden={phase === 'aus'}>
@@ -537,20 +599,27 @@ const WandAr = forwardRef<WandArHandle, Props>(function WandAr({ einzelbilder, w
         )}
       </div>
 
-      {phase === 'suchen' && (
-        <div className="xr-suchen">
-          <span className="xr-handy" aria-hidden="true" />
-          <p>Richte die Kamera auf eine freie Wand und bewege das Handy langsam hin und her.</p>
-          <p className="xr-klein">Tipp: Glatte weiße Wände erkennt das Handy schwer. Ziel auf eine Kante, Steckdose oder Fußleiste hilft.</p>
-        </div>
-      )}
-
-      {phase === 'bereit' && (
+      {(phase === 'suchen' || phase === 'bereit') && (
         <div className="xr-unten" data-ui>
-          <button className="xr-aufhaengen" onClick={platzieren}>
-            <ZielKreuz size={22} /> Hier aufhängen
-          </button>
-          <p className="xr-klein mitte">Der Umriss zeigt die echte Größe</p>
+          {manuell && (
+            <label className="xr-abstand">
+              Abstand zur Wand · {abstand.toLocaleString('de-DE', { minimumFractionDigits: 1 })} m
+              <input aria-label="Abstand zur Wand" type="range" min="0.5" max="5" step="0.1" value={abstand}
+                onChange={(ev) => { abstandRef.current = Number(ev.target.value); setAbstand(abstandRef.current); }} />
+            </label>
+          )}
+          {phase === 'bereit' && <button className="xr-aufhaengen" onClick={platzieren}><ZielKreuz size={22} /> Hier aufhängen</button>}
+          <p className="xr-anleitung">{manuell
+            ? 'Halte das Handy frontal zur Wand und ziele auf die Wunschstelle. Die Vorschaugröße hängt vom eingestellten Abstand ab.'
+            : phase === 'bereit' ? 'Ziele auf die Stelle, an der das Bild hängen soll.' : 'Bewege das Handy langsam seitwärts, um die Wand zu erkennen.'}</p>
+          <div className="xr-alternativen">
+            <button onClick={() => {
+              manuellRef.current = !manuell;
+              setManuell(!manuell);
+              setzePhase('suchen');
+            }}>{manuell ? 'Wand erkennen' : 'Abstand selbst einstellen'}</button>
+            <button onClick={() => { fotoWechsel.current = true; beenden(); }}>Wandfoto nutzen</button>
+          </div>
         </div>
       )}
 
