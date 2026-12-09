@@ -486,3 +486,6 @@ html:has(.wand-viewport), html:has(.wand-viewport) body { overflow: hidden; heig
 .wand-leiste a:active, .wand-leiste button:active { transform: scale(.92); background: rgba(29,28,27,.08); }
 .wand-leiste .neu-punkt { position: absolute; top: 9px; right: 11px; width: 8px; height: 8px; box-shadow: 0 0 0 2px var(--wand); }
 @media (min-width: 640px) { .wand-leiste { bottom: 20px; } .wand-leiste a, .wand-leiste button { width: 60px; height: 52px; } }
+
+/* 9.12.: Hauptaktion im Favoriten-Pop-up in Wallcrush-Pink */
+.angebot a { background: var(--aktion); color: var(--auf-aktion, #fff); }
