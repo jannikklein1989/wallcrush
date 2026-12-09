@@ -1,20 +1,13 @@
 'use client';
-/**
- * Eigene AR-Ansicht für Android (WebXR + DOM-Overlay), ERSTER VORSCHLAG.
- * Ablauf: Wand suchen → Zielkreis + Umriss in echter Größe → „Aufhängen“ (Button oder Tippen)
- *         → mit einem Finger verschieben (bleibt auf der Wandebene), zwei Finger drehen (rastet gerade ein)
- *         → ⟲ neu platzieren, Größe, Rahmen und Motiv live wechseln.
- * Ecke: Zieht man auf eine andere Wand, die näher liegt als die aktuelle Ebene, springt das Bild dorthin
- *       und dreht sich mit. Ohne Wand unter dem Finger bleibt es stehen und bietet ⟲ an.
- * iPhone: Safari kennt kein WebXR, dort bleibt Quick Look (ohne eigene Buttons).
- */
+/** Eigene AR-Ansicht für Android. Nach dem Aufhängen ist die Position gesperrt. */
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type * as THREEType from 'three';
 import { baueGruppe, RAHMEN, tafelnEinzel, tafelnSet, type RahmenId, type Tafel } from '@/lib/ar-modell';
 import type { Anordnung } from '@/lib/wandset';
 import type { Motiv } from '@/lib/typen';
-import { Foto, NeuPlatzieren, Schliessen, ZielKreuz, Zurueck } from './Icons';
+import { Foto, NeuPlatzieren, Schliessen, ZielKreuz, Ziehen, Zurueck } from './Icons';
+import type { Bodenmass, Bodenmessung } from '@/lib/ar-boden';
 import { arFoto } from '@/lib/ar-foto';
 
 export type WandArWahl = { auswahl: number; kante: number; setBreite: number; rahmen: RahmenId };
@@ -29,15 +22,16 @@ type Props = {
   onLog?: (z: string) => void;
   onEnde?: (wahl: WandArWahl) => void;
 };
-type Phase = 'aus' | 'suchen' | 'bereit' | 'platziert';
+type Zielmodus = 'auto' | 'boden' | 'manuell';
+type Phase = 'aus' | 'suchen' | 'bereit' | 'platziert' | 'bearbeiten';
 
 type XRS = XRSession & {
   requestHitTestSource?: (o: { space: XRSpace }) => Promise<XRHitTestSource>;
-  requestHitTestSourceForTransientInput?: (o: { profile: string }) => Promise<XRTransientInputHitTestSource>;
 };
 
 const MAX_ABSTAND = 5; // m: weiter entfernte Treffer gelten nicht als „deine“ Wand
-const ECKE_WINKEL = 35; // Grad: ab hier ist es eine andere Wand
+const WAND_MERKEN_MS = 8000;
+const WAND_UMKREIS = 1.5; // Nur den direkten Nachbarbereich des letzten Treffers nutzen.
 const WAND_NORMAL_Y = 0.35; // |n.y| darunter = senkrechte Fläche
 
 export function wandBasis(T: typeof THREEType, n: THREEType.Vector3) {
@@ -64,7 +58,19 @@ function schattenTextur(T: typeof THREEType) {
 const WandAr = forwardRef<WandArHandle, Props>(function WandAr({ einzelbilder, wandset, modus, kanten, setBreiten, bild, onLog, onEnde }, ref) {
   const overlayRef = useRef<HTMLDivElement>(null);
   const [phase, setPhase] = useState<Phase>('aus');
+  const [koerper, setKoerper] = useState<HTMLElement | null>(null);
+  useEffect(() => setKoerper(document.body), []);
+  const [zielmodus, setZielmodus] = useState<Zielmodus>('auto');
+  const zielmodusRef = useRef<Zielmodus>('auto');
+  const [vorschlag, setVorschlag] = useState<number | null>(null);
+  const angezeigt = useRef<number | null>(null);
+  const [bodenVerfuegbar, setBodenVerfuegbar] = useState(false);
+  const messwand = useRef<Bodenmass | null>(null);
+  const [abstand, setAbstand] = useState(2);
+  const abstandRef = useRef(2);
   const [wahl, setWahl] = useState<WandArWahl>({ auswahl: 0, kante: 60, setBreite: 150, rahmen: 'ohne' });
+  const aktuelleWahl = useRef(wahl);
+  aktuelleWahl.current = wahl;
   const [hinweis, setHinweis] = useState<string | null>(null);
   const [foto, setFoto] = useState<{ blob: Blob; url: string } | null>(null);
   const [blitz, setBlitz] = useState(false);
@@ -106,8 +112,9 @@ const WandAr = forwardRef<WandArHandle, Props>(function WandAr({ einzelbilder, w
     schatten?: THREEType.Mesh;
     ziel?: THREEType.Object3D;
     umriss?: THREEType.Object3D;
+    boden?: Bodenmessung;
     hitSource?: XRHitTestSource;
-    tSource?: XRTransientInputHitTestSource;
+    fixierung?: { anker?: XRAnchor; wartet?: boolean; versuche: number; fruehestens: number };
     phase: Phase;
     zielPos?: THREEType.Vector3;
     zielN?: THREEType.Vector3;
@@ -116,18 +123,37 @@ const WandAr = forwardRef<WandArHandle, Props>(function WandAr({ einzelbilder, w
     cam?: THREEType.PerspectiveCamera;
     finger: { x: number; y: number } | null;
     xrFinger?: XRInputSource | null;
+    letzteWand?: { p: THREEType.Vector3; n: THREEType.Vector3; zeit: number };
     griff?: THREEType.Vector3;
-    fingerWand?: { p: THREEType.Vector3; n: THREEType.Vector3; abstand: number } | null;
     dreh2?: { start: number; basis: number } | null;
-    keineWandSeit: number;
+
     hud?: HTMLElement | null;
     letzteEingabe?: string;
     modellGroesse: { w: number; h: number };
     fotoAnfrage?: boolean;
     binding?: { getCameraImage: (c: unknown) => WebGLTexture | null };
-  }>({ phase: 'aus', finger: null, keineWandSeit: 0, modellGroesse: { w: 0.4, h: 0.6 } });
+  }>({ phase: 'aus', finger: null, modellGroesse: { w: 0.4, h: 0.6 } });
 
   const setzePhase = (p: Phase) => { e.current.phase = p; setPhase(p); };
+  const wechsleZielmodus = useCallback((modus: Zielmodus, mass: Bodenmass | null = null) => {
+    zielmodusRef.current = modus;
+    setZielmodus(modus);
+    messwand.current = mass;
+    e.current.boden?.reset();
+    e.current.letzteWand = undefined;
+    angezeigt.current = null;
+    setVorschlag(null);
+    setzePhase('suchen');
+  }, []);
+
+  const uebernimmMass = () => {
+    const mass = e.current.boden?.mass;
+    if (!mass) return;
+    const meter = Math.round(mass.meter * 10) / 10;
+    abstandRef.current = meter;
+    setAbstand(meter);
+    wechsleZielmodus('manuell', mass);
+  };
   const zeigeHinweis = useCallback((t: string, ms = 1800) => {
     setHinweis(t);
     window.clearTimeout((zeigeHinweis as unknown as { t?: number }).t);
@@ -170,8 +196,13 @@ const WandAr = forwardRef<WandArHandle, Props>(function WandAr({ einzelbilder, w
       // Umriss (Vorschau in echter Größe vor dem Aufhängen)
       x.umriss.clear();
       const mat = new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthTest: false });
+      const kontrast = new T.MeshBasicMaterial({ color: 0x292524, transparent: true, opacity: 0.8, depthTest: false });
       const d = 0.006;
       for (const [px, py, sx, sy] of [[0, gr.y / 2, gr.x + d, d], [0, -gr.y / 2, gr.x + d, d], [-gr.x / 2, 0, d, gr.y], [gr.x / 2, 0, d, gr.y]]) {
+        const rand = new T.Mesh(new T.PlaneGeometry(sx + d, sy + d), kontrast);
+        rand.position.set(px, py, 0.001);
+        rand.renderOrder = 9;
+        x.umriss.add(rand);
         const m = new T.Mesh(new T.PlaneGeometry(sx, sy), mat);
         m.position.set(px, py, 0.002);
         m.renderOrder = 10;
@@ -184,6 +215,20 @@ const WandAr = forwardRef<WandArHandle, Props>(function WandAr({ einzelbilder, w
 
   const beenden = useCallback(() => { e.current.session?.end().catch(() => {}); }, []);
 
+  const loeseFixierung = useCallback(() => {
+    const x = e.current;
+    x.fixierung?.anker?.delete();
+    x.fixierung = undefined;
+    x.finger = x.xrFinger = x.dreh2 = null;
+    x.griff = undefined;
+  }, []);
+
+  const fixieren = useCallback(() => {
+    loeseFixierung();
+    e.current.fixierung = { versuche: 0, fruehestens: 0 };
+    setzePhase('platziert');
+  }, [loeseFixierung]);
+
   const platzieren = useCallback(() => {
     const x = e.current;
     if (x.phase !== 'bereit' || !x.zielPos || !x.zielN || !x.anker || !x.T) return;
@@ -193,16 +238,20 @@ const WandAr = forwardRef<WandArHandle, Props>(function WandAr({ einzelbilder, w
     x.anker.visible = true;
     if (x.ziel) x.ziel.visible = false;
     navigator.vibrate?.(15);
-    setzePhase('platziert');
+    fixieren();
     log.current?.('AR: platziert');
-  }, []);
+  }, [fixieren]);
 
   const neuPlatzieren = useCallback(() => {
     const x = e.current;
+    loeseFixierung();
     if (x.anker) x.anker.visible = false;
     if (x.dreh) x.dreh.rotation.z = 0;
-    setzePhase('suchen');
-  }, []);
+    x.letzteWand = undefined;
+    x.zielPos = x.zielN = undefined;
+    if (x.ziel) x.ziel.visible = false;
+    wechsleZielmodus('auto');
+  }, [loeseFixierung, wechsleZielmodus]);
 
   const aendere = useCallback((neu: Partial<WandArWahl>) => {
     setWahl((alt) => {
@@ -239,8 +288,8 @@ const WandAr = forwardRef<WandArHandle, Props>(function WandAr({ einzelbilder, w
     try {
       // Als Erstes, solange der Tipp noch als Nutzeraktion zählt
       session = (await xr.requestSession('immersive-ar', {
-        requiredFeatures: ['hit-test'],
-        optionalFeatures: ['dom-overlay', 'light-estimation', 'local', 'camera-access'],
+        requiredFeatures: ['dom-overlay', 'local'],
+        optionalFeatures: ['anchors', 'hit-test', 'light-estimation', 'camera-access'],
         domOverlay: { root: overlayRef.current },
       } as XRSessionInit)) as XRS;
     } catch (err) {
@@ -253,7 +302,10 @@ const WandAr = forwardRef<WandArHandle, Props>(function WandAr({ einzelbilder, w
     x.T = T;
     x.session = session;
     setWahl(w0);
-    setzePhase('suchen');
+    wechsleZielmodus('auto');
+    setBodenVerfuegbar(false);
+    x.letzteWand = undefined;
+    x.zielPos = x.zielN = undefined;
 
     const renderer = new T.WebGLRenderer({ alpha: true, antialias: true });
     renderer.setPixelRatio(window.devicePixelRatio);
@@ -284,6 +336,11 @@ const WandAr = forwardRef<WandArHandle, Props>(function WandAr({ einzelbilder, w
       geschaetzt.addEventListener('estimationend', () => { szene.remove(geschaetzt); hemi.intensity = 2.2; sonne.intensity = 0.9; });
     } catch { /* ohne Lichtschätzung */ }
 
+    const { Bodenmessung } = await import('@/lib/ar-boden');
+    const boden = new Bodenmessung();
+    x.boden = boden;
+    szene.add(boden.grafik);
+
     // Zielkreis
     const ziel = new T.Group();
     const ring = new T.Mesh(new T.RingGeometry(0.05, 0.062, 48), new T.MeshBasicMaterial({ color: 0xffffff, depthTest: false }));
@@ -308,15 +365,59 @@ const WandAr = forwardRef<WandArHandle, Props>(function WandAr({ einzelbilder, w
     Object.assign(x, { anker, dreh, schatten });
     baueModell(w0);
 
-    await renderer.xr.setSession(session as XRSession);
-    const viewer = await session.requestReferenceSpace('viewer');
-    x.hitSource = await session.requestHitTestSource?.({ space: viewer });
-    try { x.tSource = await session.requestHitTestSourceForTransientInput?.({ profile: 'generic-touchscreen' }); } catch { /* optional */ }
+    session.addEventListener('end', () => {
+      renderer.setAnimationLoop(null);
+      x.hitSource?.cancel();
+      loeseFixierung();
+      boden.dispose();
+      x.boden = undefined;
+      renderer.dispose();
+      renderer.domElement.remove();
+      Object.assign(x, { session: undefined, renderer: undefined, hitSource: undefined, modell: undefined, binding: undefined, fotoAnfrage: false, finger: null, xrFinger: null, dreh2: null });
+      setzePhase('aus');
+      onEnde?.(aktuelleWahl.current);
+      log.current?.('AR: beendet');
+    });
+
+    try {
+      await renderer.xr.setSession(session);
+    } catch (err) {
+      log.current?.(`AR-Renderer konnte nicht starten: ${err}`);
+      await session.end().catch(() => {});
+      return false;
+    }
+    try {
+      const viewer = await session.requestReferenceSpace('viewer');
+      x.hitSource = await session.requestHitTestSource?.({ space: viewer });
+    } catch { /* Die manuelle Platzierung braucht keinen Flächentreffer. */ }
+    if (x.session !== session) return false;
+    setBodenVerfuegbar(!!x.hitSource);
+
+    const referenz = renderer.xr.getReferenceSpace();
+    const beiReset = (ev: XRReferenceSpaceEvent) => {
+      x.letzteWand = undefined;
+      x.boden?.reset();
+      if (x.phase === 'platziert' || x.phase === 'bearbeiten') {
+        // Der neue Ursprung ist im bisherigen Koordinatensystem angegeben.
+        if (ev.transform) {
+          const wechsel = new T.Matrix4().fromArray(ev.transform.inverse.matrix);
+          anker.applyMatrix4(wechsel);
+          x.wandN = new T.Vector3(0, 0, 1).applyQuaternion(anker.quaternion);
+          x.griff = undefined;
+        } else if (!x.fixierung?.anker) {
+          zeigeHinweis('Dein Handy hat den Raum neu erfasst. Prüfe die Position des Bildes.', 3500);
+        }
+      } else {
+        wechsleZielmodus('auto');
+      }
+    };
+    referenz?.addEventListener('reset', beiReset);
+    session.addEventListener('end', () => referenz?.removeEventListener('reset', beiReset), { once: true });
 
     session.addEventListener('select', () => { if (x.phase === 'bereit') platzieren(); });
     // Verschieben über die XR-Eingabe selbst (Strahl des Fingers direkt von ARCore), unabhängig von DOM-Touch-Events
     session.addEventListener('selectstart', (ev: XRInputSourceEvent) => {
-      if (x.phase !== 'platziert' || x.dreh2) return;
+      if (x.phase !== 'bearbeiten' || x.dreh2) return;
       x.xrFinger = ev.inputSource;
       x.griff = undefined;
       x.letzteEingabe = 'XR-Finger';
@@ -325,18 +426,6 @@ const WandAr = forwardRef<WandArHandle, Props>(function WandAr({ einzelbilder, w
     session.addEventListener('selectend', (ev: XRInputSourceEvent) => {
       if (x.xrFinger === ev.inputSource) { x.xrFinger = null; x.griff = undefined; }
     });
-    session.addEventListener('end', () => {
-      renderer.setAnimationLoop(null);
-      x.hitSource?.cancel();
-      x.tSource?.cancel();
-      renderer.dispose();
-      renderer.domElement.remove();
-      Object.assign(x, { session: undefined, renderer: undefined, hitSource: undefined, tSource: undefined, modell: undefined, finger: null, xrFinger: null, dreh2: null });
-      setzePhase('aus');
-      setWahl((w) => { onEnde?.(w); return w; });
-      log.current?.('AR: beendet');
-    });
-
     const tmpM = new T.Matrix4();
     const tmpQ = new T.Quaternion();
     const nY = new T.Vector3(0, 1, 0);
@@ -348,62 +437,113 @@ const WandAr = forwardRef<WandArHandle, Props>(function WandAr({ einzelbilder, w
       return { p, n };
     };
 
-    renderer.setAnimationLoop((_t: number, frame?: XRFrame) => {
+    const blick = new T.Vector3();
+    renderer.setAnimationLoop((zeit: number, frame?: XRFrame) => {
       if (!frame) return;
       const raum = renderer.xr.getReferenceSpace();
-      const xrCam = renderer.xr.getCamera() as THREEType.ArrayCamera;
-      x.cam = (xrCam.cameras?.[0] as THREEType.PerspectiveCamera) ?? (xrCam as unknown as THREEType.PerspectiveCamera);
-      x.camPos = new T.Vector3().setFromMatrixPosition(x.cam.matrixWorld);
+      const pose = raum ? frame.getViewerPose(raum) : null;
+      const xrCam = renderer.xr.getCamera();
+      x.cam = xrCam.cameras[0] ?? xrCam;
+      x.camPos = new T.Vector3();
+      if (pose) {
+        tmpM.fromArray(pose.transform.matrix);
+        x.camPos.setFromMatrixPosition(tmpM);
+        blick.set(0, 0, -1).transformDirection(tmpM);
+      }
 
-      // 1) Wand in der Bildmitte suchen
-      if ((x.phase === 'suchen' || x.phase === 'bereit') && x.hitSource && raum) {
-        const hits = frame.getHitTestResults(x.hitSource);
+      if (x.phase === 'suchen' || x.phase === 'bereit') {
         let wand: { p: THREEType.Vector3; n: THREEType.Vector3 } | null = null;
+        if (!pose) x.letzteWand = undefined;
+        const modus = zielmodusRef.current;
+        const hits = pose && modus !== 'manuell' && x.hitSource ? frame.getHitTestResults(x.hitSource) : [];
         for (const h of hits) {
-          const pose = h.getPose(raum);
-          if (!pose) continue;
-          const w = wandAusPose(pose);
+          const treffer = raum && h.getPose(raum);
+          if (!treffer) continue;
+          const w = wandAusPose(treffer);
+          if (modus === 'boden') {
+            const hoehe = x.camPos.y - w.p.y;
+            if (w.n.y > 0.94 && hoehe > 0.25 && hoehe < 2.8 && blick.y < -0.08) boden.merkeHoehe(w.p.y, zeit);
+            break; // Die vorderste sichtbare Fläche liefert die Bodenreferenz.
+          }
           if (Math.abs(w.n.y) < WAND_NORMAL_Y && w.p.distanceTo(x.camPos) < MAX_ABSTAND) {
             if (w.n.dot(x.camPos.clone().sub(w.p)) < 0) w.n.negate(); // Normale zur Kamera
             w.n.y = 0; w.n.normalize(); // Bilder hängen lotrecht
+            const alt = x.letzteWand;
+            if (alt && zeit - alt.zeit < 180 && alt.p.distanceTo(w.p) < 0.15 && alt.n.dot(w.n) > 0.95) {
+              w.p.lerp(alt.p, 0.65);
+              w.n.lerp(alt.n, 0.75).normalize();
+            }
+            x.letzteWand = { ...w, zeit };
             wand = w;
             break;
           }
         }
-        if (wand) {
-          // glätten gegen Zittern
-          x.zielPos = x.zielPos && x.phase === 'bereit' ? x.zielPos.lerp(wand.p, 0.35) : wand.p;
-          x.zielN = x.zielN && x.phase === 'bereit' ? x.zielN.lerp(wand.n, 0.25).normalize() : wand.n;
-          ziel.position.copy(x.zielPos).addScaledVector(x.zielN, 0.003);
-          ziel.quaternion.copy(wandBasis(T, x.zielN));
-          ziel.visible = true;
-          x.keineWandSeit = 0;
-          if (x.phase === 'suchen') setzePhase('bereit');
-        } else if (x.phase === 'bereit') {
-          if (!x.keineWandSeit) x.keineWandSeit = performance.now();
-          if (performance.now() - x.keineWandSeit > 600) { ziel.visible = false; setzePhase('suchen'); }
-        }
-      }
-
-      // 2) Finger-Treffer für die Eck-Erkennung merken
-      x.fingerWand = null;
-      if (x.tSource && raum && x.phase === 'platziert' && (x.finger || x.xrFinger)) {
-        for (const r of frame.getHitTestResultsForTransientInput(x.tSource)) {
-          const h = r.results[0];
-          const pose = h?.getPose(raum);
-          if (!pose) continue;
-          const w = wandAusPose(pose);
-          if (Math.abs(w.n.y) < WAND_NORMAL_Y) {
-            if (w.n.dot(x.camPos.clone().sub(w.p)) < 0) w.n.negate();
-            w.n.y = 0; w.n.normalize();
-            x.fingerWand = { ...w, abstand: w.p.distanceTo(x.camPos) };
+        if (modus === 'boden') {
+          if (pose && !pose.emulatedPosition) boden.peile(x.camPos, blick, zeit, MAX_ABSTAND);
+          else boden.reset();
+          const wert = boden.mass ? Math.round(boden.mass.meter * 10) / 10 : null;
+          if (wert !== angezeigt.current) { angezeigt.current = wert; setVorschlag(wert); }
+        } else if (pose && modus === 'manuell' && messwand.current) {
+          const { fuss, normale } = messwand.current;
+          const p = fuss.clone().addScaledVector(normale, -abstandRef.current);
+          const schnitt = ebenenTreffer({ o: x.camPos, d: blick }, p, normale);
+          if (schnitt) wand = { p: schnitt.p, n: normale };
+        } else if (pose && modus === 'manuell') {
+          // Abstand senkrecht zur Wand. Die Blickhöhe darf vom Bildmittelpunkt abweichen.
+          const horizontal = Math.hypot(blick.x, blick.z);
+          if (horizontal > 0.5) {
+            const n = new T.Vector3(-blick.x / horizontal, 0, -blick.z / horizontal);
+            wand = { p: x.camPos.clone().addScaledVector(blick, abstandRef.current / horizontal), n };
+          }
+        } else if (pose && !wand && !hits.length && x.letzteWand && zeit - x.letzteWand.zeit < WAND_MERKEN_MS) {
+          const letzteWand = x.letzteWand;
+          const schnitt = ebenenTreffer({ o: x.camPos, d: blick }, letzteWand.p, letzteWand.n);
+          if (schnitt && schnitt.t <= MAX_ABSTAND && schnitt.p.distanceTo(letzteWand.p) <= WAND_UMKREIS) {
+            wand = { p: schnitt.p, n: letzteWand.n };
           }
         }
+        if (wand) {
+          x.zielPos = wand.p;
+          x.zielN = wand.n;
+          ziel.position.copy(wand.p).addScaledVector(wand.n, 0.003);
+          ziel.quaternion.copy(wandBasis(T, wand.n));
+          ziel.visible = true;
+          if (x.phase !== 'bereit') setzePhase('bereit');
+        } else {
+          ziel.visible = false;
+          x.zielPos = x.zielN = undefined;
+          if (x.phase !== 'suchen') setzePhase('suchen');
+        }
       }
 
-      // 3) Verschieben mit einem Finger: auf der Wandebene bleiben, an Ecken auf die nähere Wand wechseln
+      // Ein XR-Anker übernimmt räumliche Korrekturen des Geräts. Bei einer
+      // Trackinglücke bleibt die zuletzt gültige Pose am Modell erhalten.
+      const fix = x.fixierung;
+      if (fix && raum && pose && !pose.emulatedPosition) {
+        if (fix.anker) {
+          const ort = frame.getPose(fix.anker.anchorSpace, raum);
+          if (ort && !ort.emulatedPosition) {
+            anker.position.copy(ort.transform.position);
+            anker.quaternion.copy(ort.transform.orientation);
+            x.wandN?.set(0, 0, 1).applyQuaternion(anker.quaternion);
+          }
+        } else if (frame.createAnchor && !fix.wartet && fix.versuche < 3 && zeit >= fix.fruehestens) {
+          const transform = new XRRigidTransform(anker.position, anker.quaternion);
+          fix.wartet = true;
+          fix.versuche++;
+          fix.fruehestens = zeit + 800;
+          frame.createAnchor(transform, raum).then((xrAnker) => {
+            if (x.fixierung === fix) fix.anker = xrAnker;
+            else xrAnker.delete();
+          }).catch((err) => {
+            if (err?.name === 'NotSupportedError') fix.versuche = 3;
+          }).finally(() => { fix.wartet = false; });
+        }
+      }
+
+      // Nur im expliziten Bearbeitungsmodus auf derselben Wandebene ziehen.
       let strahl: { o: THREEType.Vector3; d: THREEType.Vector3 } | null = null;
-      if (x.phase === 'platziert' && !x.dreh2 && raum) {
+      if (x.phase === 'bearbeiten' && pose && !pose.emulatedPosition && !x.dreh2 && raum) {
         if (x.xrFinger) {
           const pose = frame.getPose(x.xrFinger.targetRaySpace, raum);
           if (pose) {
@@ -416,26 +556,11 @@ const WandAr = forwardRef<WandArHandle, Props>(function WandAr({ einzelbilder, w
           strahl = fingerStrahl(x.finger.x, x.finger.y);
         }
       }
-      if (x.phase === 'platziert' && strahl && !x.dreh2 && x.wandN) {
-        const s = strahl;
-        if (s) {
-          const aufEbene = ebenenTreffer(s, x.anker!.position, x.wandN);
-          const fw = x.fingerWand;
-          const winkel = fw ? (fw.n.angleTo(x.wandN) * 180) / Math.PI : 0;
-          if (fw && winkel > ECKE_WINKEL && fw.abstand < MAX_ABSTAND && (!aufEbene || fw.abstand < aufEbene.t - 0.08)) {
-            // Ecke: andere Wand liegt vor der aktuellen Ebene → umsetzen und mitdrehen
-            x.wandN = fw.n.clone();
-            x.anker!.position.copy(fw.p);
-            x.anker!.quaternion.copy(wandBasis(T, fw.n));
-            x.griff = new T.Vector3();
-            navigator.vibrate?.(12);
-            zeigeHinweis('Neue Wand');
-          } else if (aufEbene) {
-            if (!x.griff) x.griff = x.anker!.position.clone().sub(aufEbene.p);
-            x.anker!.position.copy(aufEbene.p).add(x.griff);
-          } else {
-            zeigeHinweis('Hier ist keine Wand. Tippe ⟲ zum Neu-Platzieren.', 2200);
-          }
+      if (strahl && x.wandN) {
+        const treffer = ebenenTreffer(strahl, anker.position, x.wandN);
+        if (treffer) {
+          if (!x.griff) x.griff = anker.position.clone().sub(treffer.p);
+          anker.position.copy(treffer.p).add(x.griff);
         }
       }
 
@@ -463,7 +588,7 @@ const WandAr = forwardRef<WandArHandle, Props>(function WandAr({ einzelbilder, w
       }
     });
     return true;
-  }, [baueModell, platzieren, onEnde, zeigeHinweis]);
+  }, [baueModell, platzieren, loeseFixierung, onEnde, zeigeHinweis, wechsleZielmodus]);
 
   useImperativeHandle(ref, () => ({ start }), [start]);
 
@@ -475,7 +600,7 @@ const WandAr = forwardRef<WandArHandle, Props>(function WandAr({ einzelbilder, w
     const winkel = (a: Touch, b: Touch) => Math.atan2(b.clientY - a.clientY, b.clientX - a.clientX);
     const onStart = (ev: TouchEvent) => {
       const x = e.current;
-      if (x.phase !== 'platziert' || aufUi(ev.target)) return;
+      if (x.phase !== 'bearbeiten' || aufUi(ev.target)) return;
       x.letzteEingabe = `Touch ×${ev.touches.length}`;
       if (ev.touches.length === 1) {
         x.finger = { x: ev.touches[0].clientX, y: ev.touches[0].clientY };
@@ -488,7 +613,7 @@ const WandAr = forwardRef<WandArHandle, Props>(function WandAr({ einzelbilder, w
     };
     const onMove = (ev: TouchEvent) => {
       const x = e.current;
-      if (x.phase !== 'platziert') return;
+      if (x.phase !== 'bearbeiten') return;
       if (x.dreh2 && ev.touches.length === 2 && x.dreh) {
         let z = x.dreh2.basis - (winkel(ev.touches[0], ev.touches[1]) - x.dreh2.start);
         const grad = ((z * 180) / Math.PI) % 360;
@@ -500,6 +625,7 @@ const WandAr = forwardRef<WandArHandle, Props>(function WandAr({ einzelbilder, w
     };
     const onEnd = (ev: TouchEvent) => {
       const x = e.current;
+      if (x.phase !== 'bearbeiten' || (!x.finger && !x.dreh2)) return;
       if (ev.touches.length === 0) { x.finger = null; x.dreh2 = null; x.griff = undefined; }
       else if (ev.touches.length === 1) { x.dreh2 = null; x.finger = { x: ev.touches[0].clientX, y: ev.touches[0].clientY }; x.griff = undefined; }
     };
@@ -517,19 +643,17 @@ const WandAr = forwardRef<WandArHandle, Props>(function WandAr({ einzelbilder, w
       el.removeEventListener('touchcancel', onEnd);
       el.removeEventListener('beforexrselect', onBeforeSelect);
     };
-  }, []);
+  }, [koerper]);
 
   const istSet = modus === 'set' && !!wandset;
   const motiv = einzelbilder[wahl.auswahl] ?? einzelbilder[0];
 
-  const [koerper, setKoerper] = useState<HTMLElement | null>(null);
-  useEffect(() => setKoerper(document.body), []);
   if (!koerper) return null;
   return createPortal(
     <div ref={overlayRef} className={`xr-overlay${phase === 'aus' ? ' aus' : ''}`} aria-hidden={phase === 'aus'}>
       <div className="xr-oben" data-ui>
         <button className="xr-rund" aria-label="AR beenden" onClick={beenden}><Schliessen size={22} /></button>
-        {phase === 'platziert' && (
+        {(phase === 'platziert' || phase === 'bearbeiten') && (
           <div className="xr-rechts">
             <button className="xr-rund" aria-label="Foto machen" onClick={fotoMachen}><Foto size={24} /></button>
             <button className="xr-rund" aria-label="Neu platzieren" onClick={neuPlatzieren}><NeuPlatzieren size={24} /></button>
@@ -537,25 +661,44 @@ const WandAr = forwardRef<WandArHandle, Props>(function WandAr({ einzelbilder, w
         )}
       </div>
 
-      {phase === 'suchen' && (
-        <div className="xr-suchen">
-          <span className="xr-handy" aria-hidden="true" />
-          <p>Richte die Kamera auf eine freie Wand und bewege das Handy langsam hin und her.</p>
-          <p className="xr-klein">Tipp: Glatte weiße Wände erkennt das Handy schwer. Ziel auf eine Kante, Steckdose oder Fußleiste hilft.</p>
-        </div>
-      )}
-
-      {phase === 'bereit' && (
+      {zielmodus === 'boden' && phase === 'suchen' && <span className="xr-peilpunkt" aria-hidden="true">+</span>}
+      {(phase === 'suchen' || phase === 'bereit') && (
         <div className="xr-unten" data-ui>
-          <button className="xr-aufhaengen" onClick={platzieren}>
-            <ZielKreuz size={22} /> Hier aufhängen
-          </button>
-          <p className="xr-klein mitte">Der Umriss zeigt die echte Größe</p>
+          {zielmodus === 'manuell' && (
+            <label className="xr-abstand">
+              {messwand.current ? 'Abstand am Messpunkt' : 'Abstand zur Wand'} · {abstand.toLocaleString('de-DE', { minimumFractionDigits: 1 })} m
+              <input aria-label="Abstand zur Wand" type="range" min="0.5" max="5" step="0.1" value={abstand}
+                onChange={(ev) => { abstandRef.current = Number(ev.target.value); setAbstand(abstandRef.current); }} />
+            </label>
+          )}
+          {phase === 'bereit' && <button className="xr-aufhaengen" onClick={platzieren}><ZielKreuz size={22} /> Hier aufhängen</button>}
+          {zielmodus === 'boden' && vorschlag !== null && (
+            <button className="xr-aufhaengen" onClick={uebernimmMass}>Ca. {vorschlag.toFixed(1).replace('.', ',')} m übernehmen</button>
+          )}
+          <p className="xr-anleitung">{zielmodus === 'boden'
+            ? vorschlag === null ? 'Filme den freien Boden vor der Wand. Richte dann das Kreuz frontal auf die Unterkante der Wand (0,5 bis 5 m).'
+              : 'Ziele auf die Stelle, an der die Wand den Boden berührt. Endet die Linie dort, übernimm den Abstand.'
+            : zielmodus === 'manuell'
+              ? messwand.current ? 'Hebe das Handy und ziele auf die Wunschstelle. Mit dem Regler kannst du die Schätzung korrigieren.'
+                : 'Halte das Handy frontal zur Wand und ziele auf die Wunschstelle. Die Vorschaugröße hängt vom eingestellten Abstand ab.'
+              : phase === 'bereit' ? 'Ziele auf die Stelle, an der das Bild hängen soll.' : 'Bewege das Handy langsam seitwärts, um die Wand zu erkennen.'}</p>
+          <div className="xr-alternativen" role="group" aria-label="Platzierungsmethode">
+            <button aria-pressed={zielmodus === 'auto'} onClick={() => { if (zielmodus !== 'auto') wechsleZielmodus('auto'); }}>Wand erkennen</button>
+            {bodenVerfuegbar && <button aria-pressed={zielmodus === 'boden'} aria-label="Abstand über Boden schätzen" onClick={() => { if (zielmodus !== 'boden') wechsleZielmodus('boden'); }}>Boden messen</button>}
+            <button aria-pressed={zielmodus === 'manuell'} aria-label="Abstand selbst einstellen" onClick={() => { if (zielmodus !== 'manuell') wechsleZielmodus('manuell'); }}>Manuell</button>
+          </div>
         </div>
       )}
 
       {phase === 'platziert' && (
-        <div className="xr-unten" data-ui>
+        <div className="xr-unten xr-ruhe" data-ui>
+          <button className="xr-anpassen" onClick={() => { loeseFixierung(); setzePhase('bearbeiten'); }}>
+            <Ziehen size={18} /> Bild anpassen
+          </button>
+        </div>
+      )}
+      {phase === 'bearbeiten' && (
+        <div className="xr-unten xr-editor" data-ui>
           {!istSet && einzelbilder.length > 1 && (
             <div className="xr-wechsel">
               <button className="xr-rund klein" aria-label="Vorheriges Bild" onClick={() => aendere({ auswahl: (wahl.auswahl - 1 + einzelbilder.length) % einzelbilder.length })}><Zurueck size={18} /></button>
@@ -580,7 +723,8 @@ const WandAr = forwardRef<WandArHandle, Props>(function WandAr({ einzelbilder, w
               </button>
             ))}
           </div>
-          <p className="xr-klein mitte">Ein Finger verschiebt, zwei Finger drehen</p>
+          <p className="xr-anleitung">Ein Finger verschiebt, zwei Finger drehen.</p>
+          <button className="xr-aufhaengen" onClick={fixieren}><ZielKreuz size={18} /> Position fixieren</button>
         </div>
       )}
 

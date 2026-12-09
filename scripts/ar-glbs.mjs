@@ -84,7 +84,7 @@ function glb(teile, bilder) {
 
 let n = 0;
 for (const m of motive) {
-  const jpg = await sharp(new URL(`../public/motive/gross/${m.id}.webp`, import.meta.url).pathname).resize(900, 900, { fit: 'inside' }).jpeg({ quality: 82 }).toBuffer();
+  const jpg = await sharp(await readFile(new URL(`../public/motive/gross/${m.id}.webp`, import.meta.url))).resize(900, 900, { fit: 'inside' }).jpeg({ quality: 82 }).toBuffer();
   const r = m.w / m.h;
   for (const kante of KANTEN) {
     const w = (r >= 1 ? kante : kante * r) / 100, h = (r >= 1 ? kante / r : kante) / 100;
