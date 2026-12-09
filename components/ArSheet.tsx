@@ -329,7 +329,7 @@ export default function ArSheet({ onSchliessen, einzelbilder, wandset, startModu
           {istIos
             ? 'So geht’s: Kamera auf eine freie Wand richten und das Handy langsam hin und her bewegen, bis die Wand erkannt ist. Das Bild hängt sich dann an die Stelle, auf die du schaust. Mit einem Finger verschieben, mit zwei Fingern drehen.'
             : weg === 'webxr'
-              ? 'So geht’s: Kamera auf eine freie Wand richten und langsam bewegen. Auf glatten Wänden kannst du den Abstand selbst einstellen. Sobald der Umriss erscheint, „Hier aufhängen“ tippen. Ein Finger verschiebt, zwei Finger drehen, ⟲ setzt neu.'
+              ? 'So geht’s: Kamera auf eine freie Wand richten und langsam bewegen. Bei glatten Wänden kannst du über den Boden auf die Wandkante zielen und den geschätzten Abstand anpassen. Sobald der Umriss erscheint, „Hier aufhängen“ tippen. Ein Finger verschiebt, zwei Finger drehen, ⟲ setzt neu.'
               : 'So geht’s: Kamera auf eine freie Wand richten und langsam bewegen, bis die Wand erkannt ist. Antippen setzt das Bild, ziehen verschiebt es.'}
         </p>
         {diag && (
