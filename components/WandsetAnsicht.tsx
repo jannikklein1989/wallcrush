@@ -5,8 +5,7 @@ import { MOTIVE, stilName } from '@/lib/daten';
 import type { Motiv } from '@/lib/typen';
 import { anordnungen, type Anordnung } from '@/lib/wandset';
 import ArSheet from './ArSheet';
-import FotoWand from './FotoWand';
-import { bildGross as bildG } from './MotivDetail';
+import MagnetShop from './MagnetShop';
 import { AR, Extern, Zurueck } from './Icons';
 import { bildGross, bildKlein } from './MotivDetail';
 import { useMerkliste, zeigeToast } from './speicher';
@@ -57,7 +56,6 @@ export default function WandsetAnsicht() {
   const liste = useMemo(() => anordnungen(motive), [motive]);
   const [aktiv, setAktiv] = useState(0);
   const [ar, setAr] = useState(false);
-  const [fotoWand, setFotoWand] = useState(false);
   const buehneRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!uebergabe || !liste.length) return;
@@ -128,8 +126,8 @@ export default function WandsetAnsicht() {
               {motive.length} Motive · Wischen für weitere Anordnungen
               {!uebergabe && ids.length > MAX ? ` · die ${MAX} zuletzt gemerkten` : ''}
             </p>
-            <button className="knopf-sekundaer" onClick={() => setAr(true)} disabled={!liste.length}><AR size={20} /> An meiner Wand ansehen</button>
-            <button className="link-knopf" onClick={() => setFotoWand(true)} disabled={!liste.length}>Oder: mit einem Foto deiner Wand ausprobieren</button>
+            <button className="knopf-ar" onClick={() => setAr(true)} disabled={!liste.length}><AR size={22} /> An meiner Wand ansehen</button>
+            <MagnetShop anzahl={motive.length} />
 
             <h2 className="abschnitt-titel" style={{ fontSize: 17, lineHeight: '24px', margin: '32px 0 0' }}>Im Set</h2>
             <ul className="wandset-liste">
@@ -153,9 +151,6 @@ export default function WandsetAnsicht() {
 
       {ar && liste[aktiv] && (
         <ArSheet onSchliessen={() => setAr(false)} einzelbilder={motive} wandset={liste[aktiv]} startModus="set" startBreite={uebergabe?.b} />
-      )}
-      {fotoWand && liste[aktiv] && (
-        <FotoWand einzelbilder={motive} wandset={liste[aktiv]} startModus="set" bild={bildG} onSchliessen={() => setFotoWand(false)} />
       )}
     </div>
   );
