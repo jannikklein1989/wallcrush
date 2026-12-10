@@ -217,13 +217,32 @@ for (const p of produkte) {
 let sharp = null;
 try { sharp = (await import('sharp')).default; } catch { /* ohne sharp: 2:3 annehmen */ }
 const fertig = [];
+// Vorschaubilder groß machen: Shopify-CDN liefert per ?width= jede Größe, Zuschnitt (crop/height) entfernen
+function gross(url) {
+  try {
+    const u = new URL(url);
+    if (/cdn\.shopify\.com$|\/cdn\/shop\//.test(u.host + u.pathname)) { u.searchParams.delete('height'); u.searchParams.delete('crop'); u.searchParams.set('width', '900'); }
+    return u.href;
+  } catch { return url; }
+}
+async function masse(url) {
+  if (!sharp) return { w: 1000, h: 1500 };
+  const md = await sharp(await hole(url, 'bild')).metadata();
+  return { w: md.width, h: md.height };
+}
 for (const p of produkte) {
   if (!p.bildUrl) continue;
-  let w = 1000, h = 1500;
-  if (sharp) {
-    try { const md = await sharp(await hole(p.bildUrl, 'bild')).metadata(); if (md.width && md.height) { w = md.width; h = md.height; } }
-    catch { continue; } // Bild nicht ladbar → Produkt weglassen
-  }
+  p.bildUrl = gross(p.bildUrl);
+  let w, h;
+  try {
+    ({ w, h } = await masse(p.bildUrl));
+    // Zu klein (Farbfeld/Thumbnail)? → Bild von der Produktseite nehmen
+    if (Math.max(w, h) < 400) {
+      const d = await produktSeite(p.produktUrl).catch(() => null);
+      if (d?.bildUrl) { p.bildUrl = gross(d.bildUrl); ({ w, h } = await masse(p.bildUrl)); }
+      if (Math.max(w, h) < 400) continue;
+    }
+  } catch { continue; } // Bild nicht ladbar → Produkt weglassen
   const slug = new URL(p.produktUrl).pathname.split('/').filter(Boolean).pop() || 'produkt';
   fertig.push({ id: `imp-${String(fertig.length + 1).padStart(3, '0')}`, slug, titel: p.titel.replace(/\s+(Poster|Print|Kunstdruck)$/i, ''), haendler: p.haendler, bildUrl: p.bildUrl, preis: p.preis, waehrung: p.waehrung || 'EUR', produktUrl: p.produktUrl, kategorie: p.kategorie || '', w, h });
 }
