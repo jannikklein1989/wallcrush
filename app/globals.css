@@ -387,13 +387,12 @@ html:has(.wand-viewport), html:has(.wand-viewport) body { overflow: hidden; heig
 .xr-rund.spiegeln svg { transform: scaleX(-1); }
 .xr-pille { height: 44px; padding: 0 18px; border-radius: 999px; border: 0; background: rgba(20,19,18,.6); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); color: #fff; font: 700 14px/18px var(--sans); }
 /* Dunkle Karten statt Schrift mit Schatten: bleibt auch vor weißen Wänden lesbar */
-.xr-suchen { position: absolute; left: 20px; right: 20px; top: 30%; max-width: 380px; margin: 0 auto; padding: 22px 18px 18px; border-radius: 22px; background: rgba(20,19,18,.72); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); text-align: center; pointer-events: none; }
-.xr-suchen > button { pointer-events: auto; }
-.xr-suchen p { margin: 14px 0 0; font-size: 17px; line-height: 23px; font-weight: 600; }
-.xr-handy { display: inline-block; width: 34px; height: 56px; border: 3px solid #fff; border-radius: 9px; animation: xr-schwenk 2.2s ease-in-out infinite; }
-@keyframes xr-schwenk { 0%, 100% { transform: translateX(-26px) rotate(-8deg); } 50% { transform: translateX(26px) rotate(8deg); } }
+.xr-platzhalter { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); opacity: .62; pointer-events: none; outline: 2px solid rgba(255,255,255,.95); outline-offset: 3px; }
+.xr-platzhalter img { position: absolute; display: block; object-fit: cover; }
+.xr-abstand { flex-wrap: nowrap; }
+.xr-abstand span { font: 500 11px/14px var(--mono); padding: 0 6px; white-space: nowrap; }
+.xr-abstand button { min-width: 48px; padding: 0 10px; }
 .xr-klein { font: 500 12px/17px var(--mono); opacity: .95; margin: 8px 0 0; }
-.xr-suchen .xr-klein { font-size: 12px; line-height: 17px; font-weight: 500; }
 .xr-klein.mitte { text-align: center; margin: 0; padding: 5px 12px; border-radius: 14px; background: rgba(20,19,18,.6); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); opacity: 1; }
 .xr-link { margin-top: 12px; padding: 10px 14px; border: 0; background: none; color: #fff; font: 600 14px/18px var(--sans); text-decoration: underline; text-underline-offset: 3px; }
 .xr-unten { position: absolute; left: 12px; right: 12px; bottom: max(18px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: center; gap: 10px; pointer-events: none; }
@@ -426,7 +425,6 @@ html:has(.wand-viewport), html:has(.wand-viewport) body { overflow: hidden; heig
 .xr-overlay.debug .xr-karte.oben, .xr-overlay.debug .xr-band { top: max(142px, calc(env(safe-area-inset-top) + 128px)); }
 .xr-laedt { position: absolute; left: 50%; top: 50%; width: 34px; height: 34px; margin: -17px; border-radius: 999px; border: 3px solid rgba(255,255,255,.35); border-top-color: #fff; animation: xr-dreh .8s linear infinite; pointer-events: none; }
 @keyframes xr-dreh { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .xr-handy { animation: none; } }
 .link-knopf { margin: 10px auto 0; display: block; border: 0; background: none; padding: 4px; font: 500 13px/18px var(--sans); color: var(--tinte-2); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 
 /* Galeriewand im Raum (erster Vorschlag): Begleitmotive mit dezentem Puls */

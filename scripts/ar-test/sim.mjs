@@ -42,7 +42,7 @@ async function fahreUndMiss(h, schritte, soll) {
   return max;
 }
 
-/** Warten, bis das Handy die Wand gemessen hat (vorher schwebt das Ziel im geschätzten Abstand von 1 m). */
+/** Warten, bis das Handy die Wand gemessen hat (vorher schwebt das Bild im angenommenen Abstand). */
 async function warteWand(h, timeout = 20000) {
   await h.seite.waitForFunction(() => { const d = window.__wandAr?.diagnose(); return !!d && d.phase === 'zielen' && !d.geschaetzt; }, null, { timeout });
 }
@@ -244,32 +244,39 @@ const szenen = {
     }
   },
 
-  /** Tracking fällt aus (Kamera verdeckt, zu schnell): Hinweis, Bild ausblenden, danach wieder an der Stelle. */
+  /** Tracking fällt aus (Kamera verdeckt, weiße Wand, zu schnell): Hinweis, Bild bleibt sichtbar, danach wieder an der Stelle. */
   async tracking(b) {
-    const h = await neueSeite(b);
-    await h.starteAr();
-    await aufhaengen(h);
-    const start = await h.wahreLage();
-    const soll = { p: [start.p[0], start.p[1], -2.5], n: [0, 0, 1] };
-    await h.sim(() => { window.__arSim.tracking = false; });
-    await h.warte(1100);
-    await h.seite.waitForTimeout(200);
-    const band = await h.seite.locator('.xr-band').count();
-    const d1 = await h.diagnose();
-    pruefe('Hinweis bei Tracking-Verlust', band === 1 && d1.tracking === false);
-    await h.foto('tracking-1-band');
-    await h.gehe([{ ms: 2500, pos: [0.6, 1.5, 0.4], yaw: 12 }]);
-    const d2 = await h.diagnose();
-    pruefe('Bild wird nach längerem Verlust ausgeblendet statt herumzurutschen', d2.sichtbar === false);
-    // Tracking kommt zurück, die Karte ist dabei verrutscht
-    await h.sim(() => { window.__arSim.driftSprung(-0.2, 0, 0.12, -5); window.__arSim.tracking = true; });
-    await h.warte(1200);
-    await h.seite.waitForTimeout(200);
-    const l = await h.wahreLage();
-    const f = fehler(l, soll);
-    pruefe('nach der Rückkehr wieder an der Stelle', l.sichtbar && f.seit < 0.012 && f.tiefe < 0.015, `seitlich ${cm(f.seit)}, Tiefe ${cm(f.tiefe)}, Band weg: ${(await h.seite.locator('.xr-band').count()) === 0}`);
-    await h.foto('tracking-2-zurueck');
-    await h.schliesse();
+    // 'tracking': Handy liefert nur noch die Drehung. 'lage': Handy liefert gar keine Lage mehr (so verhält sich Chrome meist).
+    for (const art of ['tracking', 'lage']) {
+      const name = art === 'tracking' ? 'nur noch Drehung' : 'gar keine Lage';
+      const h = await neueSeite(b);
+      await h.starteAr();
+      await aufhaengen(h);
+      const start = await h.wahreLage();
+      const soll = { p: [start.p[0], start.p[1], -2.5], n: [0, 0, 1] };
+      await h.sim((a) => { window.__arSim[a] = false; }, art);
+      await h.warte(1100);
+      await h.seite.waitForTimeout(200);
+      const band = await h.seite.locator('.xr-band').count();
+      const d1 = await h.diagnose();
+      pruefe(`${name}: Hinweis erscheint`, band === 1 && d1.tracking === false);
+      if (art === 'lage') await h.foto('tracking-1-band');
+      let unsichtbar = 0;
+      const lauf = h.gehe([{ ms: 2500, pos: [0.6, 1.5, 0.4], yaw: 12 }]);
+      for (let i = 0; i < 12; i++) { if (!(await h.diagnose()).sichtbar) unsichtbar++; await schlaf(60); }
+      await lauf;
+      const d2 = await h.diagnose();
+      pruefe(`${name}: Bild bleibt die ganze Zeit sichtbar`, d2.sichtbar === true && unsichtbar === 0 && d2.phase === 'haengt');
+      // Tracking kommt zurück, die Karte ist dabei verrutscht
+      await h.sim((a) => { window.__arSim.driftSprung(-0.2, 0, 0.12, -5); window.__arSim[a] = true; }, art);
+      await h.warte(1200);
+      await h.seite.waitForTimeout(200);
+      const l = await h.wahreLage();
+      const f = fehler(l, soll);
+      pruefe(`${name}: nach der Rückkehr wieder an der Stelle`, l.sichtbar && f.seit < 0.012 && f.tiefe < 0.015 && (await h.seite.locator('.xr-band').count()) === 0, `seitlich ${cm(f.seit)}, Tiefe ${cm(f.tiefe)}`);
+      if (art === 'lage') await h.foto('tracking-2-zurueck');
+      await h.schliesse();
+    }
   },
 
   /** ⟲ neu ausrichten, andere Wand, Wand neu suchen. */
@@ -310,7 +317,7 @@ const szenen = {
     await h.foto('neu-2-boden');
     const ph = await h.phase();
     const dB = await h.diagnose();
-    pruefe('Blick auf den Boden bietet kein Aufhängen am Boden an', ph !== 'zielen' || !dB.ziel || Math.abs(dB.wand.n[1]) < 0.3, `Phase ${ph}`);
+    pruefe('Blick auf den Boden: Bild schwebt weiter, der Boden wird nicht zur Wand', ph === 'zielen' && !!dB.ziel && (dB.geschaetzt || Math.abs(dB.wand.n[1]) < 0.3), `Phase ${ph}, ${dB.geschaetzt ? 'schwebt' : 'Wand'}`);
     await h.schliesse();
   },
 
@@ -512,31 +519,33 @@ const szenen = {
     await h.schliesse();
   },
 
-  /** Platzieren mit festem Abstand: 1 m vor die Wand stellen, aufhängen, weggehen. Ohne jede Wanderkennung. */
+  /** Angenommener Abstand (Vorgabe 2 m): festsetzen ohne Wanderkennung, falscher Abstand, spätes Nachrücken. */
   async abstand(b) {
     const tiefeZurWand = (l) => l.p[2] + 2.5; // + = vor der Wand (zum Raum hin), − = dahinter
-    // a) genau 1 m, Wand wird nie erkannt
-    let h = await neueSeite(b, { vorher: () => { window.__arSim.raum('nurBoden'); window.__arSim.kamera.pos = [0, 1.5, -1.5]; } });
+    const richtung = (von, nach) => { const d = [0, 1, 2].map((i) => nach[i] - von[i]); const l = Math.hypot(...d); return d.map((x) => x / l); };
+    const augeWahr = (h) => h.sim(() => { const d = window.__wandAr.diagnose(); return d.auge ? window.__arSim.wahr(d.auge) : null; });
+    // a) genau 2 m, Wand wird nie erkannt
+    let h = await neueSeite(b, { vorher: () => { window.__arSim.raum('nurBoden'); window.__arSim.kamera.pos = [0, 1.5, -0.5]; } });
     await h.starteAr();
     await h.wartePhase('zielen', 8000);
     await h.warte(500);
     const d0 = await h.diagnose();
-    pruefe('Bild erscheint sofort, ohne dass eine Wand erkannt ist', d0.geschaetzt === true && !d0.wand && (await h.seite.locator('.xr-karte.oben').textContent()).includes('1 m vor die Wand'));
+    pruefe('Bild schwebt sofort, ohne dass eine Wand erkannt ist', d0.geschaetzt === true && !d0.wand && !!d0.ziel && (await h.seite.locator('.xr-karte.oben').textContent()).includes('2 m vor die Wand'));
     await h.foto('abstand-1-schwebt');
     await h.seite.locator('.xr-aufhaengen').tap();
     await h.wartePhase('haengt');
     await h.warte(400);
     let start = await h.wahreLage();
-    pruefe('genau 1 m: Bild sitzt auf der Wand', Math.abs(tiefeZurWand(start)) < 0.03 && winkelGrad(start.n, [0, 0, 1]) < 2, `Tiefe ${cm(Math.abs(tiefeZurWand(start)))}, Drehung ${winkelGrad(start.n, [0, 0, 1]).toFixed(1)}°, Anker: ${start.anker}`);
-    await h.foto('abstand-2-haengt');
+    pruefe('genau 2 m: Bild sitzt auf der Wand', Math.abs(tiefeZurWand(start)) < 0.03 && winkelGrad(start.n, [0, 0, 1]) < 2, `Tiefe ${cm(Math.abs(tiefeZurWand(start)))}, Drehung ${winkelGrad(start.n, [0, 0, 1]).toFixed(1)}°, Anker: ${start.anker}`);
+    await h.foto('abstand-2-fest');
     let soll = { p: start.p, n: start.n };
     let m = await fahreUndMiss(h, RUNDGANG, soll);
-    pruefe('bleibt beim Weggehen und Herumlaufen an der Stelle', m.seit < 0.012 && m.tiefe < 0.012, `seitlich max. ${cm(m.seit)}, Tiefe max. ${cm(m.tiefe)}, Neigung max. ${m.winkel.toFixed(2)}°`);
+    pruefe('bleibt beim Weggehen und Herumlaufen an der Stelle', m.seit < 0.012 && m.tiefe < 0.012 && m.unsichtbar === 0, `seitlich max. ${cm(m.seit)}, Tiefe max. ${cm(m.tiefe)}, Neigung max. ${m.winkel.toFixed(2)}°`);
     await h.foto('abstand-3-weggegangen');
     await h.schliesse();
 
-    // b) zu nah (75 cm statt 1 m) und 7° schief gehalten: Fehler bleibt, lässt sich von Hand nachstellen
-    h = await neueSeite(b, { vorher: () => { window.__arSim.raum('nurBoden'); window.__arSim.kamera.pos = [0, 1.5, -1.75]; window.__arSim.kamera.yaw = (7 * Math.PI) / 180; } });
+    // b) zu nah (1,6 m statt 2 m) und 7° schief gehalten: Fehler bleibt, lässt sich von Hand nachstellen
+    h = await neueSeite(b, { vorher: () => { window.__arSim.raum('nurBoden'); window.__arSim.kamera.pos = [0, 1.5, -0.9]; window.__arSim.kamera.yaw = (7 * Math.PI) / 180; window.__arSim.kamera.pitch = (8 * Math.PI) / 180; } });
     await h.starteAr();
     await h.wartePhase('zielen', 8000);
     await h.warte(500);
@@ -544,22 +553,26 @@ const szenen = {
     await h.wartePhase('haengt');
     await h.warte(400);
     start = await h.wahreLage();
+    const auge = await augeWahr(h);
     const fehlerTiefe = tiefeZurWand(start);
-    pruefe('75 cm statt 1 m: Bild liegt wie erwartet rund 25 cm hinter der Wand', fehlerTiefe < -0.2 && fehlerTiefe > -0.3, `Tiefe ${cm(fehlerTiefe)}, Drehung ${winkelGrad(start.n, [0, 0, 1]).toFixed(1)}°`);
-    await h.gehe([{ ms: 1200, pos: [0.9, 1.5, -0.6], yaw: 25 }, { ms: 300 }]);
+    pruefe('1,6 m statt 2 m: Bild liegt wie erwartet rund 40 cm hinter der Wand', fehlerTiefe < -0.33 && fehlerTiefe > -0.47, `Tiefe ${cm(fehlerTiefe)}, Drehung ${winkelGrad(start.n, [0, 0, 1]).toFixed(1)}°`);
+    await h.gehe([{ ms: 1200, pos: [0.9, 1.5, -0.3], yaw: 25 }, { ms: 300 }]);
     await h.foto('abstand-4-zu-nah-seitlich');
     const naeher = h.seite.locator('.xr-tiefe button').first();
     pruefe('Nachstellen wird angeboten', (await h.seite.locator('.xr-tiefe').count()) === 1);
-    for (let i = 0; i < 5; i++) { await naeher.tap(); await h.warte(150); }
+    for (let i = 0; i < 4; i++) { await naeher.tap(); await h.warte(150); }
     const nachgestellt = await h.wahreLage();
-    pruefe('fünfmal „näher“ rückt das Bild 25 cm heran', Math.abs(tiefeZurWand(nachgestellt)) < 0.04, `Tiefe jetzt ${cm(Math.abs(tiefeZurWand(nachgestellt)))}`);
+    const gleich = winkelGrad(richtung(auge, start.p), richtung(auge, nachgestellt.p));
+    pruefe('viermal „näher“ rückt das Bild 40 cm heran', Math.abs(tiefeZurWand(nachgestellt)) < 0.04, `Tiefe jetzt ${cm(Math.abs(tiefeZurWand(nachgestellt)))}`);
+    pruefe('vom Standpunkt beim Festsetzen aus bleibt es dabei an derselben Stelle', gleich < 0.6, `Blickrichtung ändert sich um ${gleich.toFixed(2)}°`);
+    pruefe('Anzeige nennt den nachgestellten Abstand', (await h.seite.locator('.xr-tiefe span').textContent()).includes('1,6'), await h.seite.locator('.xr-tiefe span').textContent());
     soll = { p: nachgestellt.p, n: nachgestellt.n };
     m = await fahreUndMiss(h, RUNDGANG.slice(0, 3), soll);
     pruefe('bleibt nach dem Nachstellen stehen', m.seit < 0.012 && m.tiefe < 0.012, `seitlich max. ${cm(m.seit)}`);
     await h.schliesse();
 
     // c) zu nah und schief, die Wand wird später doch erkannt: Bild rückt von selbst an die echte Wand
-    h = await neueSeite(b, { vorher: () => { window.__arSim.raum('spaet'); window.__arSim.kamera.pos = [0.2, 1.5, -1.7]; window.__arSim.kamera.yaw = (6 * Math.PI) / 180; } });
+    h = await neueSeite(b, { vorher: () => { window.__arSim.raum('spaet'); window.__arSim.kamera.pos = [0.2, 1.5, -0.8]; window.__arSim.kamera.yaw = (6 * Math.PI) / 180; } });
     await h.starteAr();
     await h.wartePhase('zielen', 8000);
     await h.warte(500);
@@ -567,13 +580,15 @@ const szenen = {
     await h.wartePhase('haengt');
     await h.warte(300);
     start = await h.wahreLage();
+    const auge2 = await augeWahr(h);
     const vorher = { tiefe: tiefeZurWand(start), winkel: winkelGrad(start.n, [0, 0, 1]) };
     await h.gehe([{ ms: 2500, pos: [0.2, 1.5, 0], yaw: 0 }, { ms: 6500 }]);
     const dc = await h.diagnose();
     const ende = await h.wahreLage();
     pruefe('Wand später erkannt: Bild rückt von selbst an die echte Wand', dc.geschaetzt === false && Math.abs(tiefeZurWand(ende)) < 0.015 && winkelGrad(ende.n, [0, 0, 1]) < 1.5,
       `vorher Tiefe ${cm(vorher.tiefe)} und ${vorher.winkel.toFixed(1)}° schief, danach ${cm(Math.abs(tiefeZurWand(ende)))} und ${winkelGrad(ende.n, [0, 0, 1]).toFixed(1)}°`);
-    pruefe('dabei bleibt es seitlich an der Stelle', Math.hypot(ende.p[0] - start.p[0], ende.p[1] - start.p[1]) < 0.04, `seitlich ${cm(Math.hypot(ende.p[0] - start.p[0], ende.p[1] - start.p[1]))}`);
+    const gleich2 = winkelGrad(richtung(auge2, start.p), richtung(auge2, ende.p));
+    pruefe('vom Standpunkt beim Festsetzen aus bleibt es dabei an derselben Stelle', gleich2 < 0.8, `Blickrichtung ändert sich um ${gleich2.toFixed(2)}°`);
     pruefe('Nachstellen verschwindet, sobald die Wand gemessen ist', (await h.seite.locator('.xr-tiefe').count()) === 0);
     await h.foto('abstand-5-nachgerueckt');
     soll = { p: [ende.p[0], ende.p[1], -2.5], n: [0, 0, 1] };
@@ -581,16 +596,114 @@ const szenen = {
     pruefe('danach fest an der Wand', m.seit < 0.012 && m.tiefe < 0.02, `seitlich max. ${cm(m.seit)}, Tiefe max. ${cm(m.tiefe)}`);
     await h.schliesse();
 
-    // d) normales Zimmer, 1 m vor der Wand: erst geschätzt, dann übernimmt die gemessene Wand ohne Sprung im Ablauf
-    h = await neueSeite(b, { vorher: () => { window.__arSim.kamera.pos = [0, 1.5, -1.4]; } });
+    // d) normales Zimmer: erst schwebt das Bild, dann übernimmt die gemessene Wand
+    h = await neueSeite(b, { vorher: () => { window.__arSim.kamera.pos = [0, 1.5, -0.4]; } });
     await h.starteAr();
     await h.wartePhase('zielen', 8000);
     const erst = await h.diagnose();
     await warteWand(h);
     await h.warte(600);
     const z = await h.sim(() => window.__arSim.wahr(window.__wandAr.diagnose().ziel.p));
-    pruefe('gemessene Wand übernimmt das schwebende Ziel', erst.geschaetzt === true && Math.abs(z[2] + 2.5) < 0.08, `Ziel ${cm(Math.abs(z[2] + 2.5))} von der Wand`);
+    pruefe('gemessene Wand übernimmt das schwebende Bild', erst.geschaetzt === true && Math.abs(z[2] + 2.5) < 0.08, `Bild ${cm(Math.abs(z[2] + 2.5))} von der Wand`);
     pruefe('keine Seitenfehler', h.fehler.filter((f) => !f.includes('404') && !f.includes('.glb')).length === 0, h.fehler.filter((f) => !f.includes('404') && !f.includes('.glb')).join(' | '));
+    await h.schliesse();
+  },
+
+  /** Grundsatz „das Bild ist immer da“: ohne Lage, ohne Wand, ohne Flächenerkennung, bei steilem Blick. */
+  async immerda(b) {
+    const ohneFehler = (h) => h.fehler.filter((f) => !f.includes('404') && !f.includes('.glb'));
+    // a) Start vor der weißen Wand: Das Handy liefert zunächst gar keine Lage
+    let h = await neueSeite(b, { vorher: () => { window.__arSim.raum('nurBoden'); window.__arSim.lage = false; window.__arSim.kamera.pos = [0, 1.5, -0.5]; } });
+    await h.starteAr();
+    await h.seite.waitForTimeout(900);
+    const platz = h.seite.locator('.xr-platzhalter');
+    const kasten = (await platz.count()) ? await platz.boundingBox() : null;
+    const bilder = await h.seite.locator('.xr-platzhalter img').count();
+    pruefe('ohne Lage vom Handy ist das Bild trotzdem sofort zu sehen', !!kasten && bilder >= 1 && (await h.phase()) === 'zielen', kasten ? `Platzhalter ${Math.round(kasten.width)} × ${Math.round(kasten.height)} px in der Bildschirmmitte` : 'kein Platzhalter');
+    await h.foto('immerda-1-ohne-lage');
+    await h.seite.locator('.xr-aufhaengen').tap();
+    await h.seite.waitForTimeout(300);
+    pruefe('Festsetzen ohne Lage: freundlicher Hinweis, nichts geht kaputt', (await h.phase()) === 'zielen' && (await h.seite.locator('.xr-toast').count()) === 1, (await h.seite.locator('.xr-toast').count()) ? await h.seite.locator('.xr-toast').textContent() : '');
+    // Das Handy findet sich zurecht: Das Bild schwebt jetzt räumlich, gleich groß wie der Platzhalter
+    await h.sim(() => { window.__arSim.lage = true; });
+    await h.warte(700);
+    await h.seite.waitForTimeout(200);
+    const d1 = await h.diagnose();
+    const hoehePx = await h.sim(() => { const d = window.__wandAr.diagnose(); const s = window.__arSim; return (d.groesse.h / (2 * 2 * Math.tan(s.fovY / 2))) * innerHeight; });
+    pruefe('sobald die Lage da ist, schwebt das Bild räumlich, ohne Größensprung', (await platz.count()) === 0 && !!d1.ziel && d1.geschaetzt && d1.lage && !!kasten && Math.abs(kasten.height - hoehePx) / hoehePx < 0.08, kasten ? `Platzhalter ${Math.round(kasten.height)} px hoch, räumlich ${Math.round(hoehePx)} px` : '');
+    await h.foto('immerda-2-schwebt');
+    // Steil nach unten und nach oben: Das Bild bleibt da
+    let weg = 0;
+    const steil = h.gehe([{ ms: 1200, pitch: -78 }, { ms: 600 }, { ms: 1500, pitch: 72 }, { ms: 600 }, { ms: 1000, pitch: 0 }, { ms: 300 }]);
+    for (let i = 0; i < 25; i++) { const d = await h.diagnose(); if (!d.ziel || d.phase !== 'zielen') weg++; await schlaf(60); }
+    await steil;
+    pruefe('steiler Blick auf Boden oder Decke: Bild bleibt da', weg === 0);
+    // Handy kennt nur noch seine Drehung: Bild schwebt weiter, Festsetzen wartet
+    await h.sim(() => { window.__arSim.tracking = false; });
+    await h.warte(900);
+    await h.gehe([{ ms: 800, yaw: 15 }, { ms: 200 }]);
+    const d2 = await h.diagnose();
+    await h.seite.locator('.xr-aufhaengen').tap();
+    await h.seite.waitForTimeout(300);
+    pruefe('nur Drehung bekannt: Bild schwebt weiter, Festsetzen wartet mit Hinweis', !!d2.ziel && (await h.phase()) === 'zielen' && (await h.seite.locator('.xr-toast').count()) === 1);
+    await h.sim(() => { window.__arSim.tracking = true; });
+    await h.gehe([{ ms: 800, yaw: 0 }, { ms: 4200 }]);
+    // Festsetzen, herumlaufen, zwischendurch fällt die Lage aus
+    await h.seite.locator('.xr-aufhaengen').tap();
+    await h.wartePhase('haengt');
+    await h.warte(400);
+    let start = await h.wahreLage();
+    pruefe('festgesetzt ohne jede Wanderkennung', Math.abs(start.p[2] + 2.5) < 0.03 && winkelGrad(start.n, [0, 0, 1]) < 2, `Tiefe zur Wand ${cm(Math.abs(start.p[2] + 2.5))}, Anker: ${start.anker}`);
+    let soll = { p: start.p, n: start.n };
+    await h.setzeMarke();
+    let m = await fahreUndMiss(h, RUNDGANG, soll);
+    pruefe('bleibt beim Herumlaufen an der Stelle und immer sichtbar', m.seit < 0.012 && m.tiefe < 0.012 && m.unsichtbar === 0, `seitlich max. ${cm(m.seit)}, Tiefe max. ${cm(m.tiefe)}`);
+    await h.foto('immerda-3-fest');
+    // Mit dem Finger verschieben, ohne dass je eine Wand erkannt wurde
+    await h.sim(() => { window.__arSim.optionen.zittern = false; });
+    await h.warte(200);
+    const vor = await h.wahreLage();
+    const von = await h.bildAufSchirm(0.03, -0.05);
+    await h.ziehe(von, { x: von.x + 90, y: von.y - 70 });
+    await h.warte(300);
+    const nach = await h.wahreLage();
+    pruefe('Verschieben mit dem Finger geht auch ohne erkannte Wand', Math.hypot(nach.p[0] - vor.p[0], nach.p[1] - vor.p[1]) > 0.15 && Math.abs(nach.p[2] - vor.p[2]) < 0.01, `verschoben um ${cm(Math.hypot(nach.p[0] - vor.p[0], nach.p[1] - vor.p[1]))}, Tiefe unverändert`);
+    await h.sim(() => { window.__arSim.optionen.zittern = true; });
+    // ⟲ löst das Bild, Abstand 3 m wählen
+    await h.seite.locator('.xr-oben .xr-rund').nth(1).tap();
+    await h.warte(400);
+    await h.seite.locator('.xr-abstand button').nth(2).tap();
+    await h.warte(600);
+    const d3 = await h.diagnose();
+    const z3 = await h.sim(() => { const s = window.__arSim; const d = window.__wandAr.diagnose(); return s.kamera.pos[2] - s.wahr(d.ziel.p)[2]; });
+    pruefe('⟲ löst das Bild, Abstand 3 m lässt es weiter weg schweben', d3.phase === 'zielen' && d3.abstand === 3 && Math.abs(z3 - 3) < 0.06, `schwebt ${z3.toFixed(2)} m vor dem Handy`);
+    await h.foto('immerda-4-drei-meter');
+    pruefe('keine Seitenfehler', ohneFehler(h).length === 0, ohneFehler(h).join(' | '));
+    await h.schliesse();
+
+    // b) Gerät ganz ohne Flächenerkennung: Die Ansicht startet und funktioniert trotzdem
+    h = await neueSeite(b, { vorher: () => { window.__arSim.optionen.hitTest = false; window.__arSim.kamera.pos = [0, 1.5, -0.5]; } });
+    await h.starteAr();
+    await h.wartePhase('zielen', 8000);
+    await h.warte(600);
+    await h.seite.locator('.xr-aufhaengen').tap();
+    await h.wartePhase('haengt');
+    await h.warte(400);
+    start = await h.wahreLage();
+    soll = { p: start.p, n: start.n };
+    m = await fahreUndMiss(h, RUNDGANG.slice(0, 4), soll);
+    pruefe('Gerät ohne Flächenerkennung: festsetzen und herumlaufen klappt', Math.abs(start.p[2] + 2.5) < 0.03 && m.seit < 0.012 && m.unsichtbar === 0, `Tiefe zur Wand ${cm(Math.abs(start.p[2] + 2.5))}, seitlich max. ${cm(m.seit)}`);
+    pruefe('keine Seitenfehler', ohneFehler(h).length === 0, ohneFehler(h).join(' | '));
+    await h.schliesse();
+
+    // c) Wandset: Platzhalter zeigt alle Bilder, Vorgabe 3 m
+    h = await neueSeite(b, { pfad: '/wandset/?ar=1&m=24.29.17&a=salon&b=150&debug=ar', vorher: () => { window.__arSim.lage = false; } });
+    await h.starteAr();
+    await h.seite.waitForTimeout(900);
+    const setBilder = await h.seite.locator('.xr-platzhalter img').count();
+    const dS = await h.diagnose();
+    pruefe('Wandset: Platzhalter zeigt alle Bilder, Vorgabe 3 m Abstand', setBilder === 3 && dS.abstand === 3, `${setBilder} Bilder, Abstand ${dS.abstand} m`);
+    await h.foto('immerda-5-set-ohne-lage');
     await h.schliesse();
   },
 };

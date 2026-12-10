@@ -123,7 +123,9 @@
     kamera: { pos: [0, 1.5, 0], yaw: 0, pitch: 0 },
     flaechen: raeume.standard(),
     tracking: true,
-    optionen: { anker: true, xrEingabe: true, domBlock: false, rauschen: 0.004, normalRauschen: 0.4, zittern: true, drift: true, ankerRauschen: 0, bodenRand: 0.15 },
+    /** false: Das Handy liefert gar keine Lage (so verhält sich Chrome, wenn ARCore nichts erkennt, etwa vor einer weißen Wand) */
+    lage: true,
+    optionen: { hitTest: true, anker: true, xrEingabe: true, domBlock: false, rauschen: 0.004, normalRauschen: 0.4, zittern: true, drift: true, ankerRauschen: 0, bodenRand: 0.15 },
     /** Drift der Handy-Koordinaten gegenüber der wahren Welt */
     drift: { yawGrad: 1.2, weg: 0.04, sprung: M.ident() },
     marke: null,
@@ -253,7 +255,7 @@
     if (raum.art === 'viewer') return viewerLokal();
     if (raum.art === 'anker') {
       const a = raum.daten;
-      if (a.geloescht || a.verloren || !sim.tracking) return null;
+      if (a.geloescht || a.verloren || !sim.tracking || !sim.lage) return null;
       const m = lokal(a.flaeche ? flaechenPose(a.flaeche, a.u, a.v, false) : a.wahr);
       const r = sim.optionen.ankerRauschen;
       if (r) { m[12] += gauss() * r; m[13] += gauss() * r; m[14] += gauss() * r; }
@@ -300,7 +302,7 @@
     constructor(session) { this.session = session; this.trackedAnchors = session._anker; this.predictedDisplayTime = sim.zeit; }
     getViewerPose(raum) {
       const b = lage(raum);
-      if (!b) return null;
+      if (!b || !sim.lage) return null;
       const m = M.mul(M.invStarr(b), viewerLokal());
       const pose = new Pose(m, !sim.tracking);
       pose.views = [{ eye: 'none', projectionMatrix: new Float32Array(M.perspektive(sim.fovY, seite(), 0.01, 40)), transform: pose.transform, recommendedViewportScale: 1 }];
@@ -312,7 +314,7 @@
       return new Pose(M.mul(M.invStarr(b), a), !sim.tracking);
     }
     getHitTestResults(quelle) {
-      if (!sim.tracking || quelle.beendet) return [];
+      if (!sim.tracking || !sim.lage || quelle.beendet) return [];
       const k = kameraMatrix();
       return strahlTreffer([k[12], k[13], k[14]], V.norm(M.richtung(k, [0, 0, -1]))).map((t) => trefferObjekt(this.session, t));
     }
@@ -352,7 +354,7 @@
     constructor(init) {
       super();
       const wunsch = [...(init.requiredFeatures || []), ...(init.optionalFeatures || [])];
-      this._merkmale = ['viewer', 'local', ...wunsch.filter((m) => m !== 'light-estimation' && (m !== 'anchors' || sim.optionen.anker))];
+      this._merkmale = ['viewer', 'local', ...wunsch.filter((m) => m !== 'light-estimation' && (m !== 'anchors' || sim.optionen.anker) && (m !== 'hit-test' || sim.optionen.hitTest))];
       this.enabledFeatures = this._merkmale;
       this.inputSources = [];
       this.renderState = { baseLayer: null, depthNear: 0.1, depthFar: 1000 };
@@ -372,7 +374,11 @@
       if (art === 'local') this._lokal = raum;
       return raum;
     }
-    async requestHitTestSource() { const q = { beendet: false, cancel() { q.beendet = true; } }; return q; }
+    async requestHitTestSource() {
+      if (!this._merkmale.includes('hit-test')) throw new DOMException('hit-test nicht aktiv', 'NotSupportedError');
+      const q = { beendet: false, cancel() { q.beendet = true; } };
+      return q;
+    }
     async requestHitTestSourceForTransientInput() { return { cancel() {} }; }
     requestAnimationFrame(cb) { const id = ++this._nr; this._rafs.set(id, cb); return id; }
     cancelAnimationFrame(id) { this._rafs.delete(id); }

@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3, Matrix4, PerspectiveCamera } from 'three';
 import {
-  GRENZEN, Wandfinder, Wandhaftung, Wandschnapp, wandImAbstand, imBild, passt, strahlAufWand, strahlAusBildschirm, strahlAusPose,
+  GRENZEN, Wandfinder, Wandhaftung, Wandschnapp, wandImAbstand, entlangBlickAufEbene, ABSTAND_STANDARD, imBild, passt, strahlAufWand, strahlAusBildschirm, strahlAusPose,
   vorEbene, wandAusBodenkante, wandBasis, wandProbe,
 } from '../../lib/ar-wand.ts';
 
@@ -141,17 +141,38 @@ test('strahlAusBildschirm und strahlAusPose passen zur three-Kamera', () => {
   assert.ok(GRENZEN.maxAbstand > 3);
 });
 
-test('wandImAbstand: Wand 1 m vor dem Handy, gerade im Lot, auch wenn das Handy nach oben geneigt ist', () => {
-  const gerade = wandImAbstand({ o: kamera, d: v(0, 0, -1) });
-  nah(gerade.p.z, -1, 1e-9);
+test('wandImAbstand: schwebt immer im gewählten Abstand, im Lot, auch bei steilem Blick', () => {
+  const gerade = wandImAbstand({ o: kamera, d: v(0, 0, -1) }, 2);
+  nah(gerade.p.z, -2, 1e-9);
   nah(gerade.n.z, 1, 1e-9);
-  const hoch = wandImAbstand({ o: kamera, d: v(0, 0.5, -1).normalize() });
+  const hoch = wandImAbstand({ o: kamera, d: v(0, 0.5, -1).normalize() }, 1);
   nah(hoch.p.z, -1, 1e-9); // die Wand bleibt 1 m entfernt, das Ziel wandert nur nach oben
   nah(hoch.p.y, 2, 1e-9);
   nah(hoch.n.y, 0, 1e-9);
-  const schraeg = wandImAbstand({ o: kamera, d: v(1, 0, -1).normalize() });
+  const schraeg = wandImAbstand({ o: kamera, d: v(1, 0, -1).normalize() }, 2);
   nah(schraeg.n.x, -Math.SQRT1_2, 1e-9);
-  assert.equal(wandImAbstand({ o: kamera, d: v(0, -1, -0.3).normalize() }), null, 'Handy zeigt auf den Boden');
+  // Handy zeigt steil auf den Boden: Es gibt trotzdem eine Lage, das Bild läuft nicht ins Unendliche
+  const d = v(0, -1, -0.3).normalize();
+  const unten = wandImAbstand({ o: kamera, d }, 2, v(0, 0.3, -1).normalize());
+  assert.ok(unten, 'liefert immer eine Lage');
+  assert.ok(unten.p.distanceTo(kamera) < 3.4, 'höchstens das 1,7-Fache entfernt');
+  nah(unten.n.y, 0, 1e-9);
+  assert.ok(unten.n.z > 0.99, 'schaut weiter zum Betrachter');
+  // Blick genau senkrecht nach unten: Die Oberkante des Handys gibt die Richtung vor
+  const lot = wandImAbstand({ o: kamera, d: v(0, -1, 0) }, 2, v(1, 0, 0));
+  nah(lot.n.x, -1, 1e-9);
+  assert.equal(ABSTAND_STANDARD, 2);
+});
+
+test('entlangBlickAufEbene: Bild bleibt vom Standpunkt aus an derselben Stelle', () => {
+  const auge = v(0.4, 1.5, 0);
+  const bild = v(0.2, 1.9, -2.0);
+  const wand = { p: v(0, 0, -2.5), n: v(0, 0, 1) };
+  const neu = entlangBlickAufEbene(auge, bild, wand);
+  nah(neu.z, -2.5, 1e-9);
+  const vorher = bild.clone().sub(auge).normalize(), nachher = neu.clone().sub(auge).normalize();
+  assert.ok(vorher.angleTo(nachher) < 1e-9, 'gleiche Blickrichtung');
+  assert.equal(entlangBlickAufEbene(auge, bild, { p: v(0, 0, 5), n: v(0, 0, 1) }), null, 'Ebene hinter dem Betrachter');
 });
 
 test('Wandschnapp: rückt ein geschätzt hängendes Bild auf die gemessene Wand, aber nicht auf fremde Flächen', () => {
@@ -166,6 +187,14 @@ test('Wandschnapp: rückt ein geschätzt hängendes Bild auf die gemessene Wand,
   nah(ziel.p.z, -2.5, 0.006);
   nah(ziel.p.x, 0.1, 1e-6);
   nah(ziel.n.z, 1, 1e-6);
+  // Mit Standpunkt: Das Bild rückt entlang des Blicks nach, nicht senkrecht zur Wand
+  const mitAuge = new Wandschnapp();
+  const auge = v(0.1, 1.2, 0);
+  let ziel2 = null;
+  for (let i = 0; i < 20 && !ziel2; i++) ziel2 = mitAuge.messe({ p: v((i % 5) * 0.05 - 0.1, 1.4 + (i % 3) * 0.1, -2.5), n: v(0, 0, 1) }, bild, i * 33, auge);
+  nah(ziel2.p.z, -2.5, 1e-6);
+  assert.ok(bild.p.clone().sub(auge).normalize().angleTo(ziel2.p.clone().sub(auge).normalize()) < 1e-6);
+  assert.ok(ziel2.p.y > 1.52, 'liegt höher, weil der Blick ansteigt');
   const fremd = new Wandschnapp();
   for (let i = 0; i < 30; i++) assert.equal(fremd.messe({ p: v(0, 1.5, -3.2), n: v(0, 0, 1) }, bild, i * 33), null, '90 cm dahinter ist nicht diese Wand');
   const quer = new Wandschnapp();

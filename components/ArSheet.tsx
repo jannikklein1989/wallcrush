@@ -2,7 +2,7 @@
 /**
  * VORSCHLAG: „An meiner Wand ansehen“ (AR) in echter Größe. Stand 10.12.2026.
  * Wege je Gerät:
- *  - Android (Chrome): eigene AR-Ansicht components/WandAr.tsx (WebXR) mit Zielkreis, „Hier aufhängen“,
+ *  - Android (Chrome): eigene AR-Ansicht components/WandAr.tsx (WebXR): Bild schwebt sofort, „Festsetzen“,
  *    Verankerung und Verschieben. Startet sie nicht, öffnen Einzelbilder Googles AR-Ansicht (Scene Viewer).
  *  - iPhone/iPad: Apple Quick Look über <model-viewer> mit eigenem USDZ (lib/ar-modell.ts). Safari kennt kein WebXR.
  *  - Rechner: QR-Code zur Übergabe ans Handy.
@@ -327,7 +327,7 @@ export default function ArSheet({ onSchliessen, einzelbilder, wandset, startModu
           {istIos
             ? 'So geht’s: Kamera auf eine freie Wand richten und das Handy langsam hin und her bewegen, bis die Wand erkannt ist. Das Bild hängt sich dann an die Stelle, auf die du schaust. Mit einem Finger verschieben, mit zwei Fingern drehen.'
             : weg === 'webxr'
-              ? 'So geht’s: Stell dich etwa 1 m vor deine Wand und halte das Handy gerade davor. Das Bild erscheint sofort in echter Größe. „Hier aufhängen“ tippen, dann kannst du zurückgehen und herumlaufen, das Bild bleibt an der Stelle. Zum Verschieben das Bild anfassen und ziehen.'
+              ? 'So geht’s: Stell dich etwa 2 m vor deine Wand. Das Bild schwebt sofort in echter Größe vor dir. Ausrichten, „Festsetzen“ tippen, dann kannst du herumlaufen, das Bild bleibt an der Stelle. Zum Verschieben das Bild anfassen und ziehen.'
               : 'So geht’s: Kamera auf eine freie Wand richten und langsam bewegen, bis die Wand erkannt ist. Antippen setzt das Bild, ziehen verschiebt es.'}
           {' '}Die Darstellung kann je nach Gerät und Abstand leicht abweichen. Miss vor dem Kauf an deiner Wand nach.
         </p>

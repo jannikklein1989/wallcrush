@@ -152,20 +152,43 @@ export class Wandfinder {
   }
 }
 
-/** Fester Abstand (m), in dem man sich fürs Platzieren ohne Wanderkennung vor die Wand stellt. */
-export const ABSTAND_FEST = 1;
+/** Abstand zur Wand (m), der ohne Messung angenommen wird, und die Auswahl in der Oberfläche. */
+export const ABSTAND_STANDARD = 2;
+export const ABSTAND_WAHL = [1, 2, 3];
 
 /**
- * Platzieren mit festem Abstand: Annahme „die Wand steht `abstand` Meter vor dem Handy und das Handy wird
- * gerade davor gehalten“. Liefert die angenommene Wandebene und den Punkt, auf den das Handy zeigt.
- * Funktioniert ohne jede Flächenerkennung, also auch vor glatten weißen Wänden.
+ * Schwebendes Bild: Annahme „die Wand steht `abstand` Meter (waagerecht gemessen) vor dem Handy“. Liefert IMMER
+ * eine Lage, auch wenn das Handy steil nach oben oder unten zeigt: Das Bild bleibt auf dem Blickstrahl, hängt
+ * im Lot und schaut zum Betrachter. Braucht keine Flächenerkennung und keine Position, nur die Blickrichtung.
+ * `hoch` ist die Oben-Achse des Handys. Sie gibt die Richtung vor, wenn der Blick fast senkrecht steht.
  */
-export function wandImAbstand(blick: Strahl, abstand = ABSTAND_FEST) {
+export function wandImAbstand(blick: Strahl, abstand = ABSTAND_STANDARD, hoch?: Vector3) {
   const h = Math.hypot(blick.d.x, blick.d.z);
-  if (h < 0.62) return null; // steiler als rund 50°: Das Handy zeigt auf Boden oder Decke
-  const n = new Vector3(-blick.d.x / h, 0, -blick.d.z / h);
-  const t = abstand / h;
+  const n = new Vector3(-blick.d.x, 0, -blick.d.z);
+  if (h > 1e-6) n.divideScalar(h);
+  if (h < 0.3 && hoch) {
+    // Blick fast senkrecht: „vorn“ ist dort, wohin die Oberkante des Handys zeigt (beim Blick nach oben umgekehrt)
+    const v = new Vector3(hoch.x, 0, hoch.z).multiplyScalar(blick.d.y < 0 ? -1 : 1);
+    if (v.lengthSq() > 1e-6) n.lerp(v.normalize(), 1 - h / 0.3);
+  }
+  if (n.lengthSq() < 1e-8) n.set(0, 0, 1);
+  n.normalize();
+  // Bei steilem Blick nicht ins Unendliche: höchstens das 1,7-Fache des Abstands entlang des Strahls
+  const t = abstand / Math.max(h, 0.6);
   return { p: blick.o.clone().addScaledVector(blick.d, t), n, abstand: t };
+}
+
+/**
+ * Punkt entlang des Strahls vom Auge durch `p` auf die Ebene `e` schieben. Vom Auge aus gesehen bleibt er an
+ * derselben Stelle im Bild, nur die Entfernung ändert sich. null, wenn der Strahl die Ebene nicht sinnvoll trifft.
+ */
+export function entlangBlickAufEbene(auge: Vector3, p: Vector3, e: Probe) {
+  const d = new Vector3().subVectors(p, auge);
+  const den = d.dot(e.n);
+  if (Math.abs(den) < 1e-6) return null;
+  const t = (e.n.dot(e.p) - e.n.dot(auge)) / den;
+  if (!(t > 0.3) || t > 4) return null;
+  return auge.clone().addScaledVector(d, t);
 }
 
 /**
@@ -183,7 +206,8 @@ export class Wandschnapp {
 
   reset() { this.proben = []; }
 
-  messe(probe: Probe, bild: Probe, zeit: number): Probe | null {
+  /** `auge`: Standpunkt beim Festsetzen. Von dort aus gesehen bleibt das Bild beim Nachrücken an seiner Stelle. */
+  messe(probe: Probe, bild: Probe, zeit: number, auge?: Vector3 | null): Probe | null {
     if (bild.n.dot(probe.n) < Wandschnapp.minGleich) return null;
     if (Math.abs(vorEbene(bild, probe.p)) > Wandschnapp.maxVersatz) return null;
     this.proben.push({ p: probe.p.clone(), n: probe.n.clone(), zeit });
@@ -198,8 +222,10 @@ export class Wandschnapp {
     const lagen = this.proben.map((q) => n.dot(q.p)).sort((a, b) => a - b);
     const q = (f: number) => lagen[Math.min(lagen.length - 1, Math.floor(f * lagen.length))];
     if (q(0.8) - q(0.2) > Wandschnapp.maxStreuung) return null;
-    // Bildmitte senkrecht auf die gemessene Ebene setzen
-    return { p: bild.p.clone().addScaledVector(n, q(0.5) - n.dot(bild.p)), n };
+    // Bildmitte auf die gemessene Ebene setzen: entlang des Blicks vom Standpunkt beim Festsetzen, sonst senkrecht
+    const lot = bild.p.clone().addScaledVector(n, q(0.5) - n.dot(bild.p));
+    const blick = auge ? entlangBlickAufEbene(auge, bild.p, { p: lot, n }) : null;
+    return { p: blick && blick.distanceTo(lot) < 0.5 ? blick : lot, n };
   }
 }
 
