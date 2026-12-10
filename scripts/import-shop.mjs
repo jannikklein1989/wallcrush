@@ -147,6 +147,11 @@ function ausHtml(html, basis) {
 async function produktSeite(url) {
   if (!(await erlaubt(url))) return null;
   const html = await hole(url);
+  if (process.env.IMPORT_DEBUG && !produktSeite.debug) {
+    produktSeite.debug = true;
+    await mkdir(new URL('../public/import-debug/', import.meta.url), { recursive: true });
+    await writeFile(new URL('../public/import-debug/produkt.html.txt', import.meta.url), html);
+  }
   const p = jsonLd(html).find(istProdukt);
   if (p) return ausLd(p, url);
   return { titel: meta(html, 'og:title'), bildUrl: abs(meta(html, 'og:image'), url), produktUrl: url, preis: preisZahl(meta(html, 'product:price:amount')), waehrung: 'EUR', haendler: meta(html, 'og:site_name'), kategorie: '' };
@@ -160,10 +165,17 @@ for (const url of urls) {
   try {
     if (!(await erlaubt(url))) { bericht.push(`${url}: durch robots.txt gesperrt, übersprungen`); continue; }
     const html = await hole(url);
-    const ld = jsonLd(html).filter(istProdukt).map((o) => ausLd(o, url));
-    let liste = ld.length ? ld : ausAppDaten(html, url);
-    let weg = ld.length ? 'JSON-LD' : liste.length ? 'App-Daten' : 'HTML';
-    if (!liste.length) liste = ausHtml(html, url);
+    if (process.env.IMPORT_DEBUG) {
+      await mkdir(new URL('../public/import-debug/', import.meta.url), { recursive: true });
+      await writeFile(new URL(`../public/import-debug/liste-${proUrl.length}.html.txt`, import.meta.url), html);
+    }
+    // Alle Wege probieren, der mit den meisten Treffern gewinnt
+    const wege = [
+      ['JSON-LD', jsonLd(html).filter(istProdukt).map((o) => ausLd(o, url))],
+      ['App-Daten', ausAppDaten(html, url)],
+      ['HTML', ausHtml(html, url)],
+    ].sort((a, b) => b[1].length - a[1].length);
+    let [weg, liste] = wege[0];
     // Einzelne Produktseite statt Liste?
     if (!liste.length && meta(html, 'og:image')) { liste = [await produktSeite(url)].filter(Boolean); weg = 'OpenGraph'; }
     const siteName = meta(html, 'og:site_name') || new URL(url).host.replace(/^www\./, '');
