@@ -29,7 +29,7 @@ npm run build      # statischer Export nach out/ (läuft auf jedem Webspace, z. 
 | --- | --- |
 | Wandset aus bis zu 5 Favoriten, 4 Anordnungen zum Wischen | `/wandset/`, `lib/wandset.ts`, `components/WandsetAnsicht.tsx` |
 | Trust-Icons pro Partner (Demo-Werte, markiert) | `lib/partner.ts`, `components/TrustIcons.tsx` |
-| AR in echter Größe (Einzelbild / Wandset), Hinweis in Instagram/TikTok | `components/ArSheet.tsx`, `lib/glb.ts` (GLB wird im Browser gebaut) |
+| AR in echter Größe (Einzelbild / Wandset), Hinweis in Instagram/TikTok | `components/ArSheet.tsx`, Details im Abschnitt „AR-Ansicht“ |
 | Stilwelt-Zonen mit Wandton + Namen, Mini-Karte beim Ziehen | `lib/wand.ts` (`ZONEN`), `components/Wand.tsx` |
 | Hinweis „Wandset bauen / AR“ ab 10 Favoriten oder nach 60 s (ab 2 Favoriten), einmal pro Sitzung | `components/Wand.tsx` |
 | Ähnliches wandert heran: nach dem Merken rücken bis zu 4 ähnliche Motive (gleiches Format) neben die Karte | `components/Wand.tsx` (`lasseHeranwandern`) |
@@ -37,11 +37,33 @@ npm run build      # statischer Export nach out/ (läuft auf jedem Webspace, z. 
 
 Abweichung vom Designsystem: Logo auf dem Handy 22px statt 28px hoch, damit Licht-Schalter und Merkliste daneben passen.
 
-AR ist nur in der 3D-Vorschau getestet, nicht auf einem echten iPhone/Android.
+## AR-Ansicht „An meiner Wand ansehen“ (Stand 10.12.2026, erster Vorschlag)
+
+| Gerät | Technik | Bedienung |
+| --- | --- | --- |
+| Android, Chrome | Eigene Ansicht über WebXR (`components/WandAr.tsx`, `lib/ar-sitzung.ts`, `lib/ar-wand.ts`) | Zielkreis mit Vorschau in echter Größe, „Hier aufhängen“, zum Verschieben das Bild anfassen und ziehen, ⟲ richtet neu aus |
+| Android ohne WebXR | Googles AR-Ansicht (Scene Viewer) mit vorab erzeugten Modellen aus `public/ar/` (nur Einzelbild) | Bedienung von Google |
+| iPhone, Safari | AR Quick Look mit eigenem USDZ (`lib/ar-modell.ts`) | Bedienung von Apple. Safari kann kein WebXR, eigene Knöpfe sind dort nicht möglich |
+
+Was das Bild an der Wand hält (Android):
+
+1. **Wand merken.** Aus den verrauschten Treffern des Handys wird eine ruhige, senkrechte Wandebene gebildet. Der Zielkreis ist der Schnitt des Blicks mit dieser Ebene und funktioniert deshalb auch auf glatten Stellen, an denen das Handy selbst nichts erkennt.
+2. **Anker.** Beim Aufhängen wird ein XR-Anker an der erkannten Wandfläche angelegt. Korrigiert das Handy seine Raumkarte, wandert der Anker mit, das Bild bleibt an der Stelle. Geht ein Anker verloren, wird er ersetzt.
+3. **Lot und Wandhaftung.** Das Bild hängt immer gerade. Lag die erste Wandschätzung ein paar Zentimeter daneben, gleicht sich das beim Herumgehen aus.
+4. **Trackingpausen.** Verliert das Handy die Orientierung, erscheint ein Hinweis. Dauert es länger, wird das Bild ausgeblendet statt an falscher Stelle gezeigt.
+5. **Glatte weiße Wand.** Findet das Handy keine Wand, bietet die Ansicht nach 9 Sekunden das Einmessen über zwei Punkte an der Bodenkante an.
+
+Fehlersuche auf dem Handy: `?debug=ar` an die Adresse hängen. Dann zeigt das AR-Sheet ein Protokoll und die Ansicht eine grüne Statuszeile (Tracking, Wand, Anker, Eingabeweg).
+
+### Tests ohne Handy
+
+- `npm run test:ar` prüft die Wandgeometrie (`lib/ar-wand.ts`) in Node.
+- `npm run test:ar-sim` (bei laufendem `npm run dev`) spielt die Ansicht in Chromium durch. `scripts/ar-test/webxr-mock.js` ersetzt dafür WebXR durch ein gezeichnetes Zimmer mit Drift, Kartensprüngen, Messrauschen, teilweise erkannten Wänden, Tracking- und Ankerverlust. Gemessen wird, ob das Bild in der wahren Welt an seiner Stelle bleibt. Screenshots landen in `/tmp/ar-sim`.
+- Der Simulator ist ein Modell. Er ersetzt keinen Test auf dem echten Gerät: Wie gut ARCore eine bestimmte Wand erkennt, zeigt nur das Handy.
 
 ## Bewusst nicht drin
 
-Keine Suche, keine Filter, keine Preise, kein KI-Generator / Warteliste. AR („An meiner Wand ansehen“) ist nur als Platz in der Motivansicht vorgemerkt (`.ar-platz`). Händler-Links sind Demo-Links.
+Keine Suche, keine Filter, keine Preise, kein KI-Generator / Warteliste. Händler-Links sind Demo-Links.
 
 ## Offene Punkte
 

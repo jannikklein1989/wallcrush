@@ -6,7 +6,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "npx serve out",
-    "prebuild": "node scripts/ar-glbs.mjs"
+    "prebuild": "node scripts/ar-glbs.mjs",
+    "test:ar": "node --test scripts/ar-test/wand.test.mjs",
+    "test:ar-sim": "node scripts/ar-test/sim.mjs"
   },
   "dependencies": {
     "@google/model-viewer": "^4.4.0",

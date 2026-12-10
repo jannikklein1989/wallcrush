@@ -1,19 +1,21 @@
 'use client';
 /**
- * VORSCHLAG v0.1: „An meiner Wand ansehen“ (AR) in echter Größe.
- * 9.12. auf Janniks Wunsch zurück auf diese erste Fassung (Stand cf84ae5): model-viewer entscheidet den AR-Weg.
- * Einzige Ergänzung: Kann model-viewer auf Android nicht starten, öffnen Einzelbilder direkt Googles AR-Ansicht.
- * Zwei Modi: Wandset als ein Objekt, oder Einzelbilder, zwischen denen man VOR dem AR-Start wechselt
- * (Wischen innerhalb der nativen AR-Ansicht ist technisch nicht möglich).
- * Technik: <model-viewer> → iOS Quick Look (eigenes USDZ, lib/ar-modell.ts), Android WebXR / Scene Viewer.
+ * VORSCHLAG: „An meiner Wand ansehen“ (AR) in echter Größe. Stand 10.12.2026.
+ * Wege je Gerät:
+ *  - Android (Chrome): eigene AR-Ansicht components/WandAr.tsx (WebXR) mit Zielkreis, „Hier aufhängen“,
+ *    Verankerung und Verschieben. Startet sie nicht, öffnen Einzelbilder Googles AR-Ansicht (Scene Viewer).
+ *  - iPhone/iPad: Apple Quick Look über <model-viewer> mit eigenem USDZ (lib/ar-modell.ts). Safari kennt kein WebXR.
+ *  - Rechner: QR-Code zur Übergabe ans Handy.
+ * Zwei Modi: Wandset als ein Objekt oder Einzelbilder.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { baueGlb, baueUsdz, RAHMEN, type RahmenId, type Tafel } from '@/lib/ar-modell';
+import { baueGlb, baueUsdz, RAHMEN, tafelnEinzel, tafelnSet, type RahmenId, type Tafel } from '@/lib/ar-modell';
 import type { Anordnung } from '@/lib/wandset';
 import type { Motiv } from '@/lib/typen';
 import { bildGross, bildKlein } from './MotivDetail';
 import { Schliessen } from './Icons';
 import QrCode from './QrCode';
+import WandAr, { type WandArHandle } from './WandAr';
 
 type Props = {
   onSchliessen: () => void;
@@ -48,11 +50,15 @@ export default function ArSheet({ onSchliessen, einzelbilder, wandset, startModu
   const [iosSrc, setIosSrc] = useState<string | null>(null);
   const [laedt, setLaedt] = useState(true);
   const [arMoeglich, setArMoeglich] = useState<boolean | null>(null);
+  const [svFehler, setSvFehler] = useState(false);
+  // Diagnose: ?debug=ar an die Adresse hängen, dann steht unten im Sheet, welcher Weg gewählt wurde und warum
+  const [diag, setDiag] = useState<string[] | null>(null);
+  const log = (z: string) => setDiag((d) => (d ? [...d.slice(-40), `${new Date().toLocaleTimeString('de-DE')} ${z}`] : d));
   const mvRef = useRef<HTMLElement & { activateAR?: () => void; canActivateAR?: boolean }>(null);
   const inApp = useMemo(istInAppBrowser, []);
   // Handy/Tablet erkennen: QR-Übergabe gibt es nur am Rechner
   const istMobil = useMemo(() => typeof navigator !== 'undefined' && (/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && matchMedia('(pointer: coarse)').matches)), []);
-  const istAndroid = useMemo(() => typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent), []);
+  const istAndroid = useMemo(() => typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent) && !/Firefox/i.test(navigator.userAgent), []);
   const istIos = useMemo(() => typeof navigator !== 'undefined' && (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)), []);
 
   useEffect(() => {
@@ -60,17 +66,64 @@ export default function ArSheet({ onSchliessen, einzelbilder, wandset, startModu
   }, []);
 
   const motiv = einzelbilder[auswahl];
-  // Rückfall Android (nur Einzelbild): Googles AR-Ansicht direkt mit dem vorab erzeugten Modell öffnen
-  const androidRueckfall = istAndroid && modus === 'einzeln';
+  const istSet = modus === 'set' && !!wandset;
+  // Android: 1) eigene AR-Ansicht (WebXR), 2) Einzelbild: Googles AR-Ansicht mit vorab erzeugtem Modell
+  const wandAr = useRef<WandArHandle>(null);
+  const [xrOk, setXrOk] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (!istAndroid) return;
+    const nx = (navigator as Navigator & { xr?: XRSystem }).xr;
+    if (!nx) { setXrOk(false); return; }
+    nx.isSessionSupported('immersive-ar').then(setXrOk).catch(() => setXrOk(false));
+  }, [istAndroid]);
+  const weg: 'inapp' | 'quicklook' | 'webxr' | 'sceneviewer' | 'keins' | 'qr' =
+    inApp ? 'inapp'
+    : istIos ? 'quicklook'
+    : istAndroid ? (xrOk !== false ? 'webxr' : istSet ? 'keins' : 'sceneviewer')
+    : istMobil ? 'keins'
+    : 'qr';
+  useEffect(() => {
+    const q = new URLSearchParams(location.search);
+    if (q.get('arfehler') === '1') setSvFehler(true);
+    if (q.get('debug') === 'ar') {
+      const nx = (navigator as Navigator & { xr?: XRSystem }).xr;
+      setDiag([`UA: ${navigator.userAgent}`, `navigator.xr: ${nx ? 'ja' : 'nein'}`]);
+      nx?.isSessionSupported('immersive-ar').then((v) => log(`WebXR immersive-ar: ${v}`)).catch((e) => log(`WebXR-Prüfung Fehler: ${e}`));
+    }
+  }, []);
   const sceneViewerStarten = () => {
     const datei = new URL(`/ar/${motiv.id}-${kante}-${rahmen}.glb`, location.href).href;
-    const p = new URLSearchParams({ file: datei, mode: 'ar_preferred', resizable: 'false', enable_vertical_placement: 'true', title: motiv.titel });
-    location.href = `intent://arvr.google.com/scene-viewer/1.2?${p.toString()}#Intent;scheme=https;package=com.google.android.googlequicksearchbox;action=android.intent.action.VIEW;S.browser_fallback_url=${encodeURIComponent(location.href)};end;`;
+    const zurueck = new URL(location.href);
+    zurueck.hash = '';
+    zurueck.searchParams.set('arfehler', '1');
+    if (zurueck.pathname.startsWith('/motiv/')) { zurueck.searchParams.set('ar', '1'); zurueck.searchParams.set('g', String(kante)); zurueck.searchParams.set('r', rahmen); }
+    const p = new URLSearchParams({ file: datei, mode: 'ar_preferred', resizable: 'false', enable_vertical_placement: 'true', disable_occlusion: 'true', title: motiv.titel });
+    log(`Scene Viewer: ${datei}`);
+    location.href = `intent://arvr.google.com/scene-viewer/1.2?${p.toString()}#Intent;scheme=https;package=com.google.android.googlequicksearchbox;action=android.intent.action.VIEW;S.browser_fallback_url=${encodeURIComponent(zurueck.href)};end;`;
+  };
+  const [startet, setStartet] = useState(false);
+  const [kameraZu, setKameraZu] = useState(false);
+  const androidStarten = async () => {
+    if (startet) return;
+    if (weg === 'webxr' && wandAr.current) {
+      log('Eigene AR-Ansicht (WebXR) starten');
+      setStartet(true);
+      setKameraZu(false);
+      const ok = await wandAr.current.start({ auswahl, kante, setBreite, rahmen }).catch((e) => { log(`Start-Fehler: ${e}`); return false as const; });
+      setStartet(false);
+      if (ok === true) return;
+      // Abgelehnter Kamerazugriff ist kein Gerätefehler: erklären statt auf Googles Ansicht auszuweichen
+      if (ok === 'verboten') { setKameraZu(true); return; }
+      log('WebXR ging nicht, Rückfall');
+      setXrOk(false);
+      if (istSet) return;
+    }
+    if (!istSet) sceneViewerStarten();
   };
   const starten = () => {
-    const mv = mvRef.current;
-    if (mv?.canActivateAR) mv.activateAR?.();
-    else if (androidRueckfall) sceneViewerStarten();
+    if (istAndroid) { androidStarten(); return; }
+    log('model-viewer activateAR() (Quick Look)');
+    mvRef.current?.activateAR?.();
   };
   // Übergabe Rechner → Handy: Link auf dieselbe Auswahl, öffnet dort direkt die AR-Ansicht
   const handyUrl = useMemo(() => {
@@ -97,16 +150,7 @@ export default function ArSheet({ onSchliessen, einzelbilder, wandset, startModu
     let aktiv = true;
     let url: string | null = null;
     setLaedt(true);
-    let tafeln: Tafel[];
-    if (modus === 'set' && wandset) {
-      const s = setBreite / 100 / wandset.breite;
-      tafeln = wandset.plaetze.map((p) => ({ bild: bildGross(p.motiv), x: p.x * s, y: (wandset.hoehe - p.y - p.h) * s, w: p.w * s, h: p.h * s }));
-    } else {
-      const r = motiv.w / motiv.h;
-      const w = (r >= 1 ? kante : kante * r) / 100;
-      const h = (r >= 1 ? kante / r : kante) / 100;
-      tafeln = [{ bild: bildGross(motiv), x: 0, y: 0, w, h }];
-    }
+    const tafeln: Tafel[] = modus === 'set' && wandset ? tafelnSet(wandset, setBreite, bildGross as never) : tafelnEinzel(motiv, bildGross(motiv), kante);
     let iosUrl: string | null = null;
     if (modus === 'set' && wandset) {
       baueGlb(tafeln, rahmen).then((b) => {
@@ -235,7 +279,19 @@ export default function ArSheet({ onSchliessen, einzelbilder, wandset, startModu
         </div>
         <p className="meta">Rahmen nur zur Ansicht. Welche Rahmen es wirklich gibt, legt der Händler fest.</p>
 
-        {arMoeglich === false && istMobil && !inApp && !androidRueckfall && (
+        {kameraZu && (
+          <div className="hinweis-box">
+            <strong>Die Kamera wurde nicht freigegeben</strong>
+            <span>Für die Ansicht an deiner Wand braucht die Seite die Kamera. Tippe noch einmal auf „An meiner Wand ansehen“ und erlaube den Zugriff. Kommt keine Frage mehr: oben in der Adressleiste auf das Symbol links neben der Adresse tippen, „Berechtigungen“ öffnen und die Kamera erlauben.</span>
+          </div>
+        )}
+        {svFehler && istAndroid && (
+          <div className="hinweis-box">
+            <strong>Googles AR-Ansicht hat sich nicht geöffnet</strong>
+            <span>Bitte die Google-App und „Google Play-Dienste für AR“ im Play Store aktualisieren und es noch einmal versuchen.</span>
+          </div>
+        )}
+        {(weg === 'keins' || (weg === 'quicklook' && arMoeglich === false)) && (
           <div className="hinweis-box">
             <strong>AR startet auf diesem Handy gerade nicht</strong>
             <span>
@@ -247,7 +303,7 @@ export default function ArSheet({ onSchliessen, einzelbilder, wandset, startModu
             </span>
           </div>
         )}
-        {arMoeglich === false && !istMobil && !inApp ? (
+        {weg === 'qr' ? (
           <div className="qr-uebergabe">
             <QrCode text={handyUrl} />
             <div>
@@ -258,18 +314,38 @@ export default function ArSheet({ onSchliessen, einzelbilder, wandset, startModu
         ) : (
         <button
           className="haendler ar-start"
-          disabled={laedt || inApp || (arMoeglich === false && !androidRueckfall) || (istIos && !iosSrc)}
+          disabled={startet || weg === 'inapp' || weg === 'keins' || (weg === 'quicklook' && (laedt || !iosSrc || arMoeglich === false))}
           onClick={starten}
         >
-          An meiner Wand ansehen
+          {startet ? 'Kamera startet …' : 'An meiner Wand ansehen'}
         </button>
+        )}
+        {weg === 'webxr' && !istSet && (
+          <button className="link-knopf" onClick={sceneViewerStarten}>Klappt nicht? In Googles AR-Ansicht öffnen</button>
         )}
         <p className="anzeige">
           {istIos
             ? 'So geht’s: Kamera auf eine freie Wand richten und das Handy langsam hin und her bewegen, bis die Wand erkannt ist. Das Bild hängt sich dann an die Stelle, auf die du schaust. Mit einem Finger verschieben, mit zwei Fingern drehen.'
-            : 'So geht’s: Kamera auf eine freie Wand richten und langsam bewegen, bis die Wand erkannt ist. Antippen setzt das Bild, ziehen verschiebt es, zwei Finger drehen.'}
+            : weg === 'webxr'
+              ? 'So geht’s: Kamera auf deine Wand richten und langsam bewegen. Sobald der Zielkreis erscheint, „Hier aufhängen“ tippen. Das Bild bleibt dort hängen, auch wenn du herumläufst. Zum Verschieben das Bild anfassen und ziehen.'
+              : 'So geht’s: Kamera auf eine freie Wand richten und langsam bewegen, bis die Wand erkannt ist. Antippen setzt das Bild, ziehen verschiebt es.'}
+          {' '}Die Darstellung kann je nach Gerät und Abstand leicht abweichen. Miss vor dem Kauf an deiner Wand nach.
         </p>
+        {diag && (
+          <pre className="ar-diag">{[`Weg: ${weg} (WebXR geprüft: ${String(xrOk)})`, ...diag].join('\n')}</pre>
+        )}
       </div>
+      <WandAr
+        ref={wandAr}
+        einzelbilder={einzelbilder}
+        wandset={wandset}
+        modus={modus}
+        kanten={KANTEN}
+        setBreiten={SET_BREITEN}
+        bild={bildGross}
+        onLog={log}
+        onEnde={(w) => { setAuswahl(w.auswahl); setKante(w.kante); setSetBreite(w.setBreite); setRahmen(w.rahmen); }}
+      />
     </>
   );
 }

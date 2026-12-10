@@ -1,0 +1,802 @@
+/**
+ * AR-Sitzung (WebXR auf Android): Rendern, Wand finden, Bild aufhängen, verankern, verschieben.
+ * Die Oberfläche liegt in components/WandAr.tsx, die Geometrie in lib/ar-wand.ts.
+ *
+ * Was das Bild an seinem Platz hält:
+ *  1. XR-Anker. Beim Aufhängen wird ein Anker am Wandtreffer angelegt. Das Handy korrigiert seine Raumkarte
+ *     laufend. Der Anker macht diese Korrekturen mit, feste Koordinaten nicht. Das Bild wird in jedem Bild
+ *     relativ zum Anker neu gesetzt.
+ *  2. Lot. Die Normale wird jedes Mal waagerecht gezogen, das Bild hängt immer gerade.
+ *  3. Wandhaftung. Liegt die erste Wandschätzung ein paar Zentimeter daneben, gleicht sie sich aus.
+ *  4. Trackingpausen. Verliert das Handy kurz die Orientierung, bleibt die letzte gültige Lage stehen.
+ */
+import * as T from 'three';
+import {
+  Wandfinder, Wandhaftung, imBild, passt, strahlAufWand, strahlAusBildschirm, strahlAusPose, vorEbene,
+  wandAusBodenkante, wandBasis, wandProbe, type Probe, type Strahl,
+} from './ar-wand';
+
+export type ArPhase = 'suchen' | 'zielen' | 'haengt' | 'boden';
+export type ArStatus = {
+  phase: ArPhase;
+  /** false: Das Handy hat gerade die Orientierung verloren */
+  tracking: boolean;
+  /** Bild wird gerade mit dem Finger verschoben */
+  greift: boolean;
+  /** Bodenkante: gesetzte Punkte (0–2) und ob gerade ein Bodenpunkt anvisiert ist */
+  bodenPunkte: number;
+  bodenZiel: boolean;
+  /** Es gibt eine gemerkte Wand (auch wenn gerade nicht darauf gezielt wird) */
+  wandBekannt: boolean;
+  /** Der Boden wurde schon einmal gesehen (Voraussetzung fürs Einmessen über die Bodenkante) */
+  bodenBekannt: boolean;
+};
+export type ArRueckruf = {
+  status: (s: ArStatus) => void;
+  hinweis: (text: string, ms?: number) => void;
+  log: (zeile: string) => void;
+  hud?: (text: string) => void;
+  ende: () => void;
+};
+
+type Anker = XRAnchor;
+type FrameMitAnker = XRFrame & { createAnchor?: (pose: XRRigidTransform, space: XRSpace) => Promise<Anker> | undefined };
+type TrefferMitAnker = XRHitTestResult & { createAnchor?: () => Promise<Anker> | undefined };
+
+const PINK = 0xd9126f;
+const vibriere = (ms: number) => { try { navigator.vibrate?.(ms); } catch { /* egal */ } };
+
+function schattenTextur() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d')!;
+  g.filter = 'blur(10px)';
+  g.fillStyle = '#000';
+  g.fillRect(24, 24, 80, 80);
+  return new T.CanvasTexture(c);
+}
+
+/** Geklonte Materialien der Vorschau freigeben (Geometrie und Texturen gehören dem Modell). */
+function raeumeMaterial(o: T.Object3D) {
+  o.traverse((k) => { const m = (k as T.Mesh).material as T.Material | undefined; if ((k as T.Mesh).isMesh && m) m.dispose(); });
+}
+
+/** Vier Leisten als Umriss um ein Rechteck (Mitte im Ursprung, liegt in der XY-Ebene). */
+function umrissLeisten(gruppe: T.Group, w: number, h: number, dicke: number, farbe: number, deckkraft: number, z: number) {
+  gruppe.clear();
+  const hell = new T.MeshBasicMaterial({ color: farbe, transparent: true, opacity: deckkraft, depthTest: false });
+  const dunkel = new T.MeshBasicMaterial({ color: 0x1d1c1b, transparent: true, opacity: 0.55, depthTest: false });
+  const leisten: [number, number, number, number][] = [
+    [0, h / 2, w + dicke, dicke], [0, -h / 2, w + dicke, dicke], [-w / 2, 0, dicke, h], [w / 2, 0, dicke, h],
+  ];
+  for (const [px, py, sx, sy] of leisten) {
+    const rand = new T.Mesh(new T.PlaneGeometry(sx + dicke * 0.9, sy + dicke * 0.9), dunkel);
+    rand.position.set(px, py, z);
+    rand.renderOrder = 9;
+    const m = new T.Mesh(new T.PlaneGeometry(sx, sy), hell);
+    m.position.set(px, py, z + 0.0005);
+    m.renderOrder = 10;
+    gruppe.add(rand, m);
+  }
+}
+
+export class ArSitzung {
+  private renderer!: T.WebGLRenderer;
+  private szene = new T.Scene();
+  private kamera = new T.PerspectiveCamera(70, 1, 0.01, 40);
+  private raum: XRReferenceSpace | null = null;
+  private hitQuelle: XRHitTestSource | undefined;
+  private aktiv = true;
+
+  private finder = new Wandfinder();
+  private haftung = new Wandhaftung();
+  private phase: ArPhase = 'suchen';
+  private letzterStatus = '';
+
+  // Szene
+  private ziel = new T.Group();
+  private zielUmriss = new T.Group();
+  private vorschau: T.Object3D | null = null;
+  private anker = new T.Group();
+  private griffUmriss = new T.Group();
+  private schatten!: T.Mesh;
+  private modell: T.Object3D | null = null;
+  private groesse = { w: 0.4, h: 0.6 };
+  private bodenGrafik = new T.Group();
+  private bodenRing!: T.Mesh;
+  private bodenLinie!: T.Mesh;
+  private bodenMarken: T.Mesh[] = [];
+  private modellNr = 0;
+
+  // Lage des hängenden Bildes (Referenzraum): Mitte auf der Wand und waagerechte Normale
+  private bild: Probe | null = null;
+  private v = { anker: null as Anker | null, neu: null as Anker | null, relPos: new T.Vector3(), relN: new T.Vector3(0, 0, 1), gen: 0, geht: true, ohnePoseSeit: 0, ursprung: new T.Vector3() };
+  private ankerM = new T.Matrix4();
+  private hilfsM = new T.Matrix4();
+  private ankerOk = false;
+
+  // Wünsche aus der Oberfläche, die nur innerhalb eines XR-Bildes erfüllbar sind
+  private wunsch = { aufhaengen: false, bodenPunkt: false, neuVerankern: false };
+  private sperreBis = 0;
+
+  // Eingabe
+  private domZeiger = new Map<number, { x: number; y: number; aufUi: boolean; zeit: number }>();
+  private xrQuellen = new Set<XRInputSource>();
+  private xrStart = new Map<XRInputSource, number>();
+  private greifen: { versatz: T.Vector3; start: T.Vector3; bewegt: boolean } | null = null;
+  private fehlgriff = false;
+  private fehlgriffHinweis = 0;
+  private eingabeArt = '–';
+
+  // Zustände
+  private letzteZeit = 0;
+  private zielZuletzt = 0;
+  private verlorenSeit = 0;
+  private trackingGut = true;
+  private bodenPunkte: T.Vector3[] = [];
+  private bodenZiel: T.Vector3 | null = null;
+  /** Höhe des Bodens im Referenzraum, sobald er einmal gesehen wurde */
+  private bodenHoehe: number | null = null;
+  private hudZeit = 0;
+  private abbau: (() => void)[] = [];
+
+  constructor(private session: XRSession, private overlay: HTMLElement, private cb: ArRueckruf) {}
+
+  // ---------------------------------------------------------------- Start
+
+  async starte(): Promise<boolean> {
+    const { session, szene } = this;
+    const renderer = new T.WebGLRenderer({ alpha: true, antialias: true });
+    this.renderer = renderer;
+    renderer.setPixelRatio(1);
+    renderer.xr.enabled = true;
+    renderer.xr.setReferenceSpaceType('local');
+    // Das Kamerabild und die 3D-Ebene setzt der Browser selbst zusammen. Das Canvas muss nur existieren.
+    renderer.domElement.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none';
+    renderer.domElement.setAttribute('data-ar-canvas', '');
+    document.body.appendChild(renderer.domElement);
+
+    this.baueSzene();
+    session.addEventListener('end', this.beiEnde, { once: true });
+
+    try {
+      await renderer.xr.setSession(session);
+      this.raum = renderer.xr.getReferenceSpace();
+      const viewer = await session.requestReferenceSpace('viewer');
+      this.hitQuelle = await session.requestHitTestSource?.({ space: viewer });
+    } catch (err) {
+      this.cb.log(`AR: Start fehlgeschlagen: ${err}`);
+    }
+    if (!this.aktiv) return false;
+    if (!this.raum || !this.hitQuelle) {
+      this.cb.log('AR: keine Flächenerkennung verfügbar');
+      await session.end().catch(() => {});
+      return false;
+    }
+
+    const merkmale = (session as XRSession & { enabledFeatures?: string[] }).enabledFeatures;
+    this.v.geht = merkmale ? merkmale.includes('anchors') : true;
+    this.cb.log(`AR: bereit, Anker ${this.v.geht ? 'ja' : 'nein'}, Merkmale: ${merkmale?.join(', ') ?? 'unbekannt'}`);
+
+    this.lichtSchaetzung();
+    this.verbindeEingabe();
+    const raum = this.raum;
+    const beiReset = (ev: Event) => this.beiRaumReset(ev as XRReferenceSpaceEvent);
+    raum.addEventListener('reset', beiReset);
+    this.abbau.push(() => raum.removeEventListener('reset', beiReset));
+
+    renderer.setAnimationLoop((zeit: number, frame?: XRFrame) => {
+      if (!frame || !this.aktiv) return;
+      try {
+        this.schritt(zeit, frame as FrameMitAnker);
+      } catch (err) {
+        // Ein Fehler in einem Bild darf die Ansicht nicht einfrieren.
+        this.cb.log(`AR: Fehler im Bild: ${err}`);
+      }
+      renderer.render(szene, this.kamera);
+    });
+    this.melde();
+    return true;
+  }
+
+  private baueSzene() {
+    const { szene, ziel, zielUmriss, anker, griffUmriss, bodenGrafik } = this;
+    // Grundlicht (kalibriert: weißes Papier ≈ 88 % Helligkeit). Die Lichtschätzung ersetzt es, wenn verfügbar.
+    const hemi = new T.HemisphereLight(0xffffff, 0xd9d4cc, 2.2);
+    hemi.name = 'hemi';
+    const sonne = new T.DirectionalLight(0xffffff, 0.9);
+    sonne.name = 'sonne';
+    sonne.position.set(-1, 2, 1.5);
+    szene.add(hemi, sonne);
+
+    // Zielkreis mit Umriss in echter Größe
+    // Immer als „transparent“ einsortieren: Nur so liegen Zielkreis und Marken sicher über der durchscheinenden Vorschau.
+    const flach = (farbe: number, deckkraft = 1) => new T.MeshBasicMaterial({ color: farbe, transparent: true, opacity: deckkraft, depthTest: false });
+    const ring = new T.Mesh(new T.RingGeometry(0.05, 0.062, 48), flach(0xffffff));
+    const ringDunkel = new T.Mesh(new T.RingGeometry(0.062, 0.068, 48), flach(0x000000, 0.35));
+    const punkt = new T.Mesh(new T.CircleGeometry(0.012, 24), flach(PINK));
+    [ring, ringDunkel, punkt].forEach((m) => { m.renderOrder = 11; m.position.z = 0.003; ziel.add(m); });
+    ziel.add(zielUmriss);
+    ziel.visible = false;
+    szene.add(ziel);
+
+    // Bild an der Wand: Schatten, Modell, Griff-Umriss
+    this.schatten = new T.Mesh(
+      new T.PlaneGeometry(1, 1),
+      new T.MeshBasicMaterial({ map: schattenTextur(), transparent: true, opacity: 0.32, depthWrite: false, color: 0x000000 }),
+    );
+    anker.add(this.schatten);
+    griffUmriss.visible = false;
+    anker.add(griffUmriss);
+    anker.visible = false;
+    szene.add(anker);
+
+    // Bodenkante: Ring auf dem Boden, gesetzte Punkte und Linie dazwischen
+    this.bodenRing = new T.Mesh(new T.RingGeometry(0.045, 0.06, 40), flach(0xffffff));
+    this.bodenRing.rotation.x = -Math.PI / 2;
+    this.bodenRing.renderOrder = 11;
+    const mitte = new T.Mesh(new T.CircleGeometry(0.014, 20), flach(PINK));
+    mitte.position.z = 0.001;
+    mitte.renderOrder = 12;
+    this.bodenRing.add(mitte);
+    this.bodenLinie = new T.Mesh(new T.PlaneGeometry(1, 0.014), flach(PINK));
+    this.bodenLinie.renderOrder = 10;
+    for (let i = 0; i < 2; i++) {
+      const m = new T.Mesh(new T.CircleGeometry(0.03, 24), flach(PINK));
+      m.rotation.x = -Math.PI / 2;
+      m.renderOrder = 12;
+      m.visible = false;
+      this.bodenMarken.push(m);
+      bodenGrafik.add(m);
+    }
+    bodenGrafik.add(this.bodenRing, this.bodenLinie);
+    bodenGrafik.visible = false;
+    szene.add(bodenGrafik);
+  }
+
+  private async lichtSchaetzung() {
+    try {
+      const { XREstimatedLight } = await import('three/examples/jsm/webxr/XREstimatedLight.js');
+      if (!this.aktiv) return;
+      const hemi = this.szene.getObjectByName('hemi') as T.HemisphereLight;
+      const sonne = this.szene.getObjectByName('sonne') as T.DirectionalLight;
+      const geschaetzt = new XREstimatedLight(this.renderer, false);
+      geschaetzt.addEventListener('estimationstart', () => {
+        this.szene.add(geschaetzt);
+        hemi.intensity = 0.6; // etwas Grundlicht behalten, die Schätzung liefert den Rest
+        sonne.intensity = 0;
+        this.cb.log('AR: Lichtschätzung aktiv');
+      });
+      geschaetzt.addEventListener('estimationend', () => { this.szene.remove(geschaetzt); hemi.intensity = 2.2; sonne.intensity = 0.9; });
+    } catch { /* ohne Lichtschätzung */ }
+  }
+
+  // ---------------------------------------------------------------- Modell
+
+  /** Bild + Rahmen (neu) setzen. `bauen` liefert die Gruppe: Mitte im Ursprung, Rückseite bei z = 0. */
+  async setzeModell(bauen: () => Promise<T.Object3D>) {
+    const nr = ++this.modellNr;
+    let g: T.Object3D;
+    try {
+      g = await bauen();
+    } catch (err) {
+      this.cb.log(`AR: Bild konnte nicht geladen werden: ${err}`);
+      this.cb.hinweis('Das Bild konnte nicht geladen werden. Prüfe deine Verbindung.', 3500);
+      return;
+    }
+    if (nr !== this.modellNr || !this.aktiv) return; // inzwischen wurde etwas Neueres gewählt
+    if (this.modell) this.anker.remove(this.modell);
+    this.modell = g;
+    this.anker.add(g);
+    const gr = new T.Box3().setFromObject(g).getSize(new T.Vector3());
+    this.groesse = { w: gr.x, h: gr.y };
+    this.schatten.scale.set(gr.x * 1.25, gr.y * 1.25, 1);
+    this.schatten.position.set(0.006, -0.014, 0.0008);
+    umrissLeisten(this.zielUmriss, gr.x, gr.y, 0.006, 0xffffff, 0.95, gr.z + 0.002);
+    // Beim Zielen schwebt das Bild halb durchsichtig im Umriss: Man sieht vor dem Aufhängen, wie es wirkt.
+    if (this.vorschau) { this.ziel.remove(this.vorschau); raeumeMaterial(this.vorschau); }
+    const v = g.clone(true);
+    v.traverse((o) => {
+      const m = o as T.Mesh;
+      if (!m.isMesh) return;
+      const mat = (m.material as T.Material).clone();
+      mat.transparent = true;
+      mat.opacity = 0.62;
+      mat.depthWrite = false;
+      m.material = mat;
+    });
+    this.vorschau = v;
+    this.ziel.add(v);
+    umrissLeisten(this.griffUmriss, gr.x + 0.03, gr.y + 0.03, 0.008, 0xffffff, 0.95, gr.z + 0.004);
+  }
+
+  // ---------------------------------------------------------------- Befehle der Oberfläche
+
+  haengeAuf = () => { if (this.phase === 'zielen') this.wunsch.aufhaengen = true; };
+
+  /** ⟲: hängendes Bild wieder ans Ziel nehmen (gleiche Wand) bzw. beim Zielen die Wand neu suchen. */
+  zurueck = () => {
+    this.sperre();
+    if (this.phase === 'haengt' && this.bild) {
+      this.finder.setze(this.bild.p, this.bild.n, this.letzteZeit, this.finder.wand?.quelle ?? 'treffer');
+      this.loeseAnker();
+      this.bild = null;
+      this.anker.visible = false;
+      this.greifen = null;
+      this.setzePhase('zielen');
+      this.zielZuletzt = this.letzteZeit;
+    } else {
+      this.finder.reset();
+      this.bodenAbbrechen();
+      this.ziel.visible = false;
+      this.setzePhase('suchen');
+    }
+  };
+
+  bodenStarten = () => {
+    this.sperre();
+    this.bodenPunkte = [];
+    this.bodenMarken.forEach((m) => { m.visible = false; });
+    this.bodenGrafik.visible = true;
+    this.ziel.visible = false;
+    this.setzePhase('boden');
+  };
+  bodenPunkt = () => { if (this.phase === 'boden') this.wunsch.bodenPunkt = true; };
+  bodenAbbrechen = () => {
+    this.bodenPunkte = [];
+    this.bodenGrafik.visible = false;
+    if (this.phase === 'boden') { this.sperre(); this.setzePhase('suchen'); }
+  };
+
+  beenden = () => { this.session.end().catch(() => {}); };
+
+  /** Kurz keine Tipps auf die freie Fläche annehmen (derselbe Tipp hat gerade einen Knopf ausgelöst). */
+  private sperre(ms = 450) { this.sperreBis = performance.now() + ms; }
+
+  // ---------------------------------------------------------------- Eingabe
+
+  private verbindeEingabe() {
+    const el = this.overlay;
+    const aufUi = (t: EventTarget | null) => !!(t as Element | null)?.closest?.('[data-ui]');
+    const an = <K extends keyof HTMLElementEventMap>(typ: K, f: (ev: HTMLElementEventMap[K]) => void, o?: AddEventListenerOptions) => {
+      el.addEventListener(typ, f as EventListener, o);
+      this.abbau.push(() => el.removeEventListener(typ, f as EventListener, o));
+    };
+    an('pointerdown', (ev) => {
+      const jetzt = performance.now();
+      for (const [id, z] of this.domZeiger) if (jetzt - z.zeit > 20000) this.domZeiger.delete(id); // Leichen aufräumen
+      this.domZeiger.set(ev.pointerId, { x: ev.clientX, y: ev.clientY, aufUi: aufUi(ev.target), zeit: jetzt });
+    });
+    an('pointermove', (ev) => {
+      const z = this.domZeiger.get(ev.pointerId);
+      if (z) { z.x = ev.clientX; z.y = ev.clientY; z.zeit = performance.now(); }
+    });
+    const los = (ev: PointerEvent) => { this.domZeiger.delete(ev.pointerId); };
+    an('pointerup', los);
+    an('pointercancel', los);
+    an('touchend', (ev) => { if (ev.touches.length === 0) this.domZeiger.clear(); }, { passive: true });
+    an('touchcancel', () => { this.domZeiger.clear(); }, { passive: true });
+    // Tipp auf die freie Fläche = bestätigen (Aufhängen bzw. Bodenpunkt)
+    an('click', (ev) => { if (!aufUi(ev.target)) this.tipp('DOM'); });
+    // Knöpfe sollen keine XR-Eingabe auslösen
+    const vorXr = (ev: Event) => { if (aufUi(ev.target)) ev.preventDefault(); };
+    el.addEventListener('beforexrselect', vorXr);
+    this.abbau.push(() => el.removeEventListener('beforexrselect', vorXr));
+
+    const s = this.session;
+    const uiGedrueckt = () => [...this.domZeiger.values()].some((z) => z.aufUi);
+    const start = (ev: Event) => {
+      const q = (ev as XRInputSourceEvent).inputSource;
+      if (q.targetRayMode !== 'screen' || uiGedrueckt()) return;
+      this.xrQuellen.add(q);
+      this.xrStart.set(q, performance.now());
+    };
+    const ende = (ev: Event) => { const q = (ev as XRInputSourceEvent).inputSource; this.xrQuellen.delete(q); this.xrStart.delete(q); };
+    const select = (ev: Event) => {
+      const q = (ev as XRInputSourceEvent).inputSource;
+      const seit = this.xrStart.get(q);
+      // Chrome meldet „select“ auch nach langem Halten oder Wischen. Als Tipp zählt nur kurzes Antippen.
+      if (q.targetRayMode === 'screen' && !uiGedrueckt() && seit !== undefined && performance.now() - seit < 600) this.tipp('XR');
+    };
+    s.addEventListener('selectstart', start);
+    s.addEventListener('selectend', ende);
+    s.addEventListener('select', select);
+    this.abbau.push(() => { s.removeEventListener('selectstart', start); s.removeEventListener('selectend', ende); s.removeEventListener('select', select); });
+  }
+
+  private tipp(art: string) {
+    // Ein Tipp kommt oft doppelt an (DOM-Klick und XR-select): nur einmal werten
+    const jetzt = performance.now();
+    if (jetzt < this.sperreBis) return;
+    this.sperreBis = jetzt + 350;
+    if (this.phase === 'zielen') { this.wunsch.aufhaengen = true; this.eingabeArt = `Tipp ${art}`; }
+    else if (this.phase === 'boden') { this.wunsch.bodenPunkt = true; this.eingabeArt = `Tipp ${art}`; }
+  }
+
+  /** Strahl des einen Fingers, der gerade auf der freien Fläche liegt. Bevorzugt der Strahl von ARCore selbst. */
+  private fingerStrahl(frame: XRFrame, view: XRView | undefined): Strahl | null {
+    const dom = [...this.domZeiger.values()];
+    if (dom.some((z) => z.aufUi)) return null;
+    for (const q of this.xrQuellen) if (![...this.session.inputSources].includes(q)) this.xrQuellen.delete(q);
+    if (dom.length > 1 || this.xrQuellen.size > 1) return null;
+    if (this.xrQuellen.size === 1 && this.raum) {
+      const [q] = this.xrQuellen;
+      const pose = frame.getPose(q.targetRaySpace, this.raum);
+      if (pose) { this.eingabeArt = 'XR-Finger'; return strahlAusPose(pose.transform.matrix); }
+    }
+    if (dom.length === 1 && view) {
+      const r = this.overlay.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) {
+        this.eingabeArt = 'DOM-Finger';
+        return strahlAusBildschirm((dom[0].x - r.left) / r.width, (dom[0].y - r.top) / r.height, view.projectionMatrix, view.transform.matrix);
+      }
+    }
+    return null;
+  }
+
+  // ---------------------------------------------------------------- Verankerung
+
+  private loeseAnker() {
+    const v = this.v;
+    v.gen++;
+    try { v.anker?.delete(); } catch { /* schon weg */ }
+    try { v.neu?.delete(); } catch { /* schon weg */ }
+    v.anker = v.neu = null;
+    v.ohnePoseSeit = 0;
+    this.ankerOk = false;
+  }
+
+  /** Anker für die aktuelle Bildlage anfordern. Mit Treffer hängt er an der erkannten Wandfläche selbst. */
+  private verankere(frame: FrameMitAnker, treffer: TrefferMitAnker | null) {
+    const v = this.v;
+    if (!v.geht || !this.bild || !this.raum) return;
+    const gen = ++v.gen;
+    let versprechen: Promise<Anker> | undefined;
+    try {
+      if (treffer?.createAnchor) versprechen = treffer.createAnchor();
+      if (!versprechen && frame.createAnchor) {
+        const q = wandBasis(this.bild.n);
+        versprechen = frame.createAnchor(new XRRigidTransform(
+          { x: this.bild.p.x, y: this.bild.p.y, z: this.bild.p.z, w: 1 }, { x: q.x, y: q.y, z: q.z, w: q.w },
+        ), this.raum);
+      }
+    } catch (err) {
+      this.cb.log(`AR: Anker nicht möglich: ${err}`);
+    }
+    if (!versprechen) { v.geht = false; this.cb.log('AR: Anker werden nicht unterstützt, Bild bleibt in Raumkoordinaten'); return; }
+    versprechen.then((a) => {
+      if (gen !== v.gen || !this.aktiv) { try { a.delete(); } catch { /* egal */ } return; }
+      v.neu = a;
+      this.cb.log(`AR: Anker angelegt (${treffer ? 'an der Wandfläche' : 'frei im Raum'})`);
+    }).catch((err) => {
+      this.cb.log(`AR: Anker abgelehnt: ${err}`);
+      if ((err as DOMException)?.name === 'NotSupportedError') v.geht = false;
+      else if (treffer && gen === v.gen) this.wunsch.neuVerankern = true; // zweiter Versuch frei im Raum
+    });
+  }
+
+  /** Bildlage aus dem Anker lesen und einen frisch angelegten Anker übernehmen. */
+  private folgeAnker(frame: XRFrame, zeit: number, trackingGut: boolean) {
+    const v = this.v;
+    const raum = this.raum!;
+    const b = this.bild!;
+    this.ankerOk = false;
+    if (v.anker) {
+      const pose = frame.getPose(v.anker.anchorSpace, raum);
+      if (pose) {
+        this.ankerM.fromArray(pose.transform.matrix);
+        b.p.copy(v.relPos).applyMatrix4(this.ankerM);
+        b.n.copy(v.relN).transformDirection(this.ankerM).setY(0).normalize();
+        v.ursprung.setFromMatrixPosition(this.ankerM);
+        v.ohnePoseSeit = 0;
+        this.ankerOk = true;
+      } else if (trackingGut) {
+        // Der Anker liefert trotz gutem Tracking keine Lage mehr: nach 2,5 s ersetzen
+        if (!v.ohnePoseSeit) v.ohnePoseSeit = zeit;
+        else if (zeit - v.ohnePoseSeit > 2500) {
+          this.cb.log('AR: Anker verloren, wird ersetzt');
+          this.loeseAnker();
+          this.wunsch.neuVerankern = true;
+        }
+      }
+    }
+    if (v.neu) {
+      const pose = frame.getPose(v.neu.anchorSpace, raum);
+      if (pose) {
+        const m = new T.Matrix4().fromArray(pose.transform.matrix);
+        const inv = m.clone().invert();
+        v.relPos.copy(b.p).applyMatrix4(inv);
+        v.relN.copy(b.n).transformDirection(inv);
+        try { v.anker?.delete(); } catch { /* egal */ }
+        v.anker = v.neu;
+        v.neu = null;
+        v.ohnePoseSeit = 0;
+        v.ursprung.setFromMatrixPosition(m);
+        this.ankerM.copy(m);
+        this.ankerOk = true;
+      }
+    }
+  }
+
+  /** Nach einer Änderung der Bildlage (Ziehen, Wandhaftung) die Lage relativ zum Anker neu merken. */
+  private merkeRelativ() {
+    if (!this.v.anker || !this.ankerOk || !this.bild) return;
+    const inv = this.ankerM.clone().invert();
+    this.v.relPos.copy(this.bild.p).applyMatrix4(inv);
+    this.v.relN.copy(this.bild.n).transformDirection(inv);
+  }
+
+  /** Das Bild darf nur bewegt werden, wenn seine Lage gerade verlässlich ist. */
+  private get bewegbar() { return !this.v.anker || this.ankerOk; }
+
+  private beiRaumReset(ev: XRReferenceSpaceEvent) {
+    this.cb.log('AR: Referenzraum neu gesetzt');
+    if (!ev.transform) return;
+    // Der neue Ursprung ist im bisherigen Koordinatensystem angegeben.
+    const wechsel = new T.Matrix4().fromArray(ev.transform.inverse.matrix);
+    this.finder.transformiere(wechsel);
+    this.bodenPunkte.forEach((p) => p.applyMatrix4(wechsel));
+    if (this.bodenHoehe !== null) this.bodenHoehe = new T.Vector3(0, this.bodenHoehe, 0).applyMatrix4(wechsel).y;
+    if (this.bild && !this.v.anker) {
+      this.bild.p.applyMatrix4(wechsel);
+      this.bild.n.transformDirection(wechsel).setY(0).normalize();
+    }
+  }
+
+  // ---------------------------------------------------------------- Ein Bild der Schleife
+
+  private schritt(zeit: number, frame: FrameMitAnker) {
+    const raum = this.raum!;
+    const dt = Math.min(100, this.letzteZeit ? zeit - this.letzteZeit : 16);
+    this.letzteZeit = zeit;
+
+    const vp = frame.getViewerPose(raum);
+    const gut = !!vp && !vp.emulatedPosition;
+    if (gut) this.verlorenSeit = 0;
+    else if (!this.verlorenSeit) this.verlorenSeit = zeit;
+    const verlorenMs = this.verlorenSeit ? zeit - this.verlorenSeit : 0;
+    this.trackingGut = verlorenMs < 700;
+    const blick = vp ? strahlAusPose(vp.transform.matrix) : null;
+
+    // Nächster Flächentreffer in der Bildmitte: Wand oder Boden
+    let probe: Probe | null = null;
+    let probeTreffer: TrefferMitAnker | null = null;
+    let boden: T.Vector3 | null = null;
+    let bodenAbstand = Infinity;
+    if (gut && blick && this.hitQuelle) {
+      const erster = frame.getHitTestResults(this.hitQuelle)[0];
+      const pose = erster?.getPose(raum);
+      if (pose) {
+        const m = new T.Matrix4().fromArray(pose.transform.matrix);
+        const p = new T.Vector3().setFromMatrixPosition(m);
+        const n = new T.Vector3(0, 1, 0).transformDirection(m);
+        probe = wandProbe(p, n, blick.o);
+        if (probe) probeTreffer = erster as TrefferMitAnker;
+        const tiefe = blick.o.y - p.y;
+        if (!probe && n.y > 0.9 && tiefe > 0.35 && tiefe < 2.6) {
+          boden = p;
+          bodenAbstand = p.distanceTo(blick.o);
+          // Der Boden ist die tiefste waagerechte Fläche: Tische und Sideboards liegen deutlich höher.
+          if (this.bodenHoehe === null || p.y < this.bodenHoehe - 0.12) this.bodenHoehe = p.y;
+          else if (Math.abs(p.y - this.bodenHoehe) < 0.12) this.bodenHoehe += (p.y - this.bodenHoehe) * 0.1;
+        }
+      }
+    }
+
+    if (this.phase === 'suchen' || this.phase === 'zielen') {
+      if (this.finder.update(probe, zeit) === 'neu') this.cb.log('AR: Wand erkannt');
+      let z = gut && blick ? this.finder.ziel(blick) : null;
+      // Liegt der Boden näher als der Schnitt mit der Wandebene, zielt man auf den Boden, nicht auf die Wand.
+      if (z && bodenAbstand < z.abstand - 0.1) z = null;
+      if (z) {
+        this.zielZuletzt = zeit;
+        this.ziel.position.copy(z.p);
+        wandBasis(z.n, this.ziel.quaternion);
+        this.ziel.visible = true;
+        if (this.phase !== 'zielen') this.setzePhase('zielen');
+        if (this.wunsch.aufhaengen) {
+          const amTreffer = probe && this.finder.wand && passt(this.finder.wand, probe, 10, 0.05) ? probeTreffer : null;
+          this.bild = { p: z.p.clone(), n: z.n.clone() };
+          this.haftung.reset();
+          this.loeseAnker();
+          this.verankere(frame, amTreffer);
+          this.ziel.visible = false;
+          this.setzeAnkerLage();
+          this.anker.visible = true;
+          this.setzePhase('haengt');
+          vibriere(15);
+          this.cb.log(`AR: aufgehängt in ${z.abstand.toFixed(2)} m, Wand aus ${this.finder.wand?.quelle}`);
+        }
+      } else {
+        this.ziel.visible = false;
+        if (this.phase === 'zielen' && zeit - this.zielZuletzt > 400) this.setzePhase('suchen');
+      }
+      this.wunsch.aufhaengen = false;
+    } else if (this.phase === 'boden') {
+      this.schrittBoden(boden, blick, gut);
+    } else if (this.phase === 'haengt' && this.bild) {
+      this.schrittHaengt(zeit, dt, frame, vp, gut, probe, verlorenMs);
+    }
+    this.wunsch.bodenPunkt = false;
+
+    this.melde();
+    if (this.cb.hud && zeit - this.hudZeit > 250) {
+      this.hudZeit = zeit;
+      const w = this.finder.wand;
+      this.cb.hud([
+        `Phase ${this.phase} · Tracking ${gut ? 'gut' : vp ? 'geschätzt' : 'weg'} · Treffer ${probe ? 'Wand' : boden ? 'Boden' : '–'}`,
+        `Wand ${w ? `${w.quelle} n=${w.n.x.toFixed(2)},${w.n.z.toFixed(2)} Proben ${w.proben}` : '–'}`,
+        `Anker ${this.v.anker ? (this.ankerOk ? 'aktiv' : 'ohne Lage') : this.v.neu ? 'kommt' : this.v.geht ? '–' : 'nicht unterstützt'} · Eingabe ${this.eingabeArt} · DOM ${this.domZeiger.size} · XR ${this.xrQuellen.size}`,
+      ].join('\n'));
+    }
+  }
+
+  private schrittBoden(treffer: T.Vector3 | null, blick: Strahl | null, gut: boolean) {
+    // Direkt an der Wand hört die erkannte Bodenfläche oft ein Stück vorher auf. Ist die Bodenhöhe bekannt,
+    // reicht der Blickstrahl: Er wird mit der (unendlichen) Bodenebene geschnitten.
+    let boden: T.Vector3 | null = null;
+    const h = this.bodenHoehe;
+    if (gut && blick && h !== null) {
+      if (treffer && Math.abs(treffer.y - h) < 0.12) boden = treffer;
+      else if (blick.d.y < -0.17) {
+        const t = (h - blick.o.y) / blick.d.y;
+        if (t > 0.3 && t < 7) boden = blick.o.clone().addScaledVector(blick.d, t);
+      }
+    }
+    if (boden) this.bodenZiel = this.bodenZiel ? this.bodenZiel.lerp(boden, 0.5) : boden.clone();
+    else this.bodenZiel = null;
+    const z = this.bodenZiel;
+    this.bodenRing.visible = !!z;
+    if (z) this.bodenRing.position.copy(z).setY(z.y + 0.004);
+    const a = this.bodenPunkte[0];
+    this.bodenLinie.visible = !!(a && z);
+    if (a && z) {
+      const mitte = new T.Vector3().addVectors(a, z).multiplyScalar(0.5);
+      const laenge = Math.max(0.01, Math.hypot(z.x - a.x, z.z - a.z));
+      this.bodenLinie.position.copy(mitte).setY(Math.max(a.y, z.y) + 0.003);
+      this.bodenLinie.scale.set(laenge, 1, 1);
+      this.bodenLinie.rotation.set(-Math.PI / 2, Math.atan2(-(z.z - a.z), z.x - a.x), 0, 'YXZ');
+    }
+    if (!this.wunsch.bodenPunkt) return;
+    if (!z || !gut || !blick) {
+      this.cb.hinweis(h === null ? 'Der Boden ist noch nicht erkannt. Schwenk kurz über den Boden vor dir.' : 'Ziel auf die Kante zwischen Boden und Wand, bis der Ring erscheint.', 2800);
+      return;
+    }
+    if (!a) {
+      this.bodenPunkte.push(z.clone());
+      this.bodenMarken[0].position.copy(z).setY(z.y + 0.005);
+      this.bodenMarken[0].visible = true;
+      vibriere(10);
+      return;
+    }
+    const wand = wandAusBodenkante(a, z, blick.o);
+    if (!wand) { this.cb.hinweis('Der zweite Punkt liegt zu nah am ersten. Geh an der Wand ein Stück weiter.', 2800); return; }
+    this.finder.setze(wand.p, wand.n, this.letzteZeit, 'boden');
+    this.bodenPunkte = [];
+    this.bodenGrafik.visible = false;
+    vibriere(15);
+    this.cb.log('AR: Wand über die Bodenkante eingemessen');
+    this.cb.hinweis('Wand eingemessen. Schwenk jetzt nach oben zur Stelle für dein Bild.', 3200);
+    this.setzePhase('suchen');
+  }
+
+  private schrittHaengt(zeit: number, dt: number, frame: FrameMitAnker, vp: XRViewerPose | undefined, gut: boolean, probe: Probe | null, verlorenMs: number) {
+    const b = this.bild!;
+    this.folgeAnker(frame, zeit, gut);
+    if (this.wunsch.neuVerankern && gut) { this.wunsch.neuVerankern = false; this.verankere(frame, null); }
+
+    // Wandhaftung: passende Treffer nahe am Bild messen den Versatz zur echten Wand
+    if (gut && probe && !this.greifen && this.bewegbar && b.n.dot(probe.n) > 0.978
+      && imBild(probe.p, b.p, b.n, this.groesse.w, this.groesse.h, 0.35)) {
+      this.haftung.messe(vorEbene(b, probe.p), zeit);
+    }
+    const nach = this.bewegbar && !this.greifen ? this.haftung.schritt(dt) : 0;
+    if (nach) { b.p.addScaledVector(b.n, nach); this.merkeRelativ(); }
+
+    // Verschieben: Bild anfassen und auf der Wandebene ziehen
+    const s = gut && vp ? this.fingerStrahl(frame, vp.views[0]) : null;
+    // Fingerrichtung relativ zum Handy: Nur eine Bewegung des Fingers auf dem Bildschirm löst das Ziehen aus,
+    // nicht das Gehen oder Schwenken mit ruhendem Finger.
+    const sKam = s && vp ? s.d.clone().transformDirection(this.hilfsM.fromArray(vp.transform.inverse.matrix)) : null;
+    if (!s || !sKam) {
+      if (this.greifen?.bewegt) {
+        // Nach größeren Wegen einen frischen Anker nah am Bild holen
+        if (this.v.geht && (!this.v.anker || this.v.ursprung.distanceTo(b.p) > 0.6)) this.wunsch.neuVerankern = true;
+        this.cb.log('AR: verschoben');
+      }
+      this.greifen = null;
+      if (!this.domZeiger.size && !this.xrQuellen.size) this.fehlgriff = false;
+    } else if (!this.greifen && !this.fehlgriff) {
+      const t = strahlAufWand(s, b, 82, 12);
+      const rand = Math.max(0.08, 0.05 * (t?.t ?? 1));
+      if (t && imBild(t.p, b.p, b.n, this.groesse.w, this.groesse.h, rand)) {
+        this.greifen = { versatz: b.p.clone().sub(t.p), start: sKam, bewegt: false };
+      } else {
+        this.fehlgriff = true;
+        if (zeit - this.fehlgriffHinweis > 6000) { this.fehlgriffHinweis = zeit; this.cb.hinweis('Zum Verschieben das Bild anfassen und ziehen.', 2400); }
+      }
+    } else if (this.greifen && this.bewegbar) {
+      const g = this.greifen;
+      const t = strahlAufWand(s, b, 82, 12);
+      if (t && !g.bewegt && sKam.angleTo(g.start) > 0.012) {
+        // Erst ab einer kleinen Bewegung ziehen, damit ein Tipp nichts verrückt. Ohne Sprung einsetzen.
+        g.bewegt = true;
+        g.versatz.copy(b.p).sub(t.p);
+        this.haftung.reset();
+        vibriere(8);
+      }
+      if (t && g.bewegt) {
+        b.p.copy(t.p).add(g.versatz);
+        this.merkeRelativ();
+      }
+    }
+    this.griffUmriss.visible = !!this.greifen?.bewegt;
+
+    this.setzeAnkerLage();
+    // Nach längerer Trackingpause lieber ausblenden als an falscher Stelle zeigen
+    this.anker.visible = verlorenMs < 1800;
+  }
+
+  private setzeAnkerLage() {
+    if (!this.bild) return;
+    this.anker.position.copy(this.bild.p);
+    wandBasis(this.bild.n, this.anker.quaternion);
+  }
+
+  // ---------------------------------------------------------------- Status und Ende
+
+  private setzePhase(p: ArPhase) {
+    if (this.phase === p) return;
+    this.phase = p;
+    this.cb.log(`AR: Phase ${p}`);
+    this.melde();
+  }
+
+  private melde() {
+    const s: ArStatus = {
+      phase: this.phase,
+      tracking: this.trackingGut,
+      greift: !!this.greifen?.bewegt,
+      bodenPunkte: this.bodenPunkte.length,
+      bodenZiel: !!this.bodenZiel,
+      wandBekannt: !!this.finder.wand,
+      bodenBekannt: this.bodenHoehe !== null,
+    };
+    const k = JSON.stringify(s);
+    if (k === this.letzterStatus) return;
+    this.letzterStatus = k;
+    this.cb.status(s);
+  }
+
+  /** Für Tests und die Diagnose: aktuelle Lage in Referenzraum-Koordinaten. */
+  diagnose() {
+    return {
+      phase: this.phase,
+      bild: this.bild ? { p: this.bild.p.toArray(), n: this.bild.n.toArray() } : null,
+      ziel: this.ziel.visible ? { p: this.ziel.position.toArray() } : null,
+      wand: this.finder.wand ? { p: this.finder.wand.p.toArray(), n: this.finder.wand.n.toArray(), quelle: this.finder.wand.quelle } : null,
+      anker: this.v.anker ? (this.ankerOk ? 'aktiv' : 'ohne Lage') : this.v.neu ? 'kommt' : 'keiner',
+      sichtbar: this.anker.visible,
+      greift: !!this.greifen?.bewegt,
+      groesse: this.groesse,
+      tracking: this.trackingGut,
+    };
+  }
+
+  private beiEnde = () => {
+    if (!this.aktiv) return;
+    this.aktiv = false;
+    this.renderer.setAnimationLoop(null);
+    try { this.hitQuelle?.cancel(); } catch { /* egal */ }
+    this.v.gen++;
+    this.abbau.forEach((f) => f());
+    this.abbau = [];
+    this.domZeiger.clear();
+    this.xrQuellen.clear();
+    this.xrStart.clear();
+    this.renderer.dispose();
+    this.renderer.domElement.remove();
+    this.cb.log('AR: beendet');
+    this.cb.ende();
+  };
+}
