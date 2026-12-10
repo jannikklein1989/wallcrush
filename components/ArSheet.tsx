@@ -327,7 +327,7 @@ export default function ArSheet({ onSchliessen, einzelbilder, wandset, startModu
           {istIos
             ? 'So geht’s: Kamera auf eine freie Wand richten und das Handy langsam hin und her bewegen, bis die Wand erkannt ist. Das Bild hängt sich dann an die Stelle, auf die du schaust. Mit einem Finger verschieben, mit zwei Fingern drehen.'
             : weg === 'webxr'
-              ? 'So geht’s: Kamera auf deine Wand richten und langsam bewegen. Sobald der Zielkreis erscheint, „Hier aufhängen“ tippen. Das Bild bleibt dort hängen, auch wenn du herumläufst. Zum Verschieben das Bild anfassen und ziehen.'
+              ? 'So geht’s: Stell dich etwa 1 m vor deine Wand und halte das Handy gerade davor. Das Bild erscheint sofort in echter Größe. „Hier aufhängen“ tippen, dann kannst du zurückgehen und herumlaufen, das Bild bleibt an der Stelle. Zum Verschieben das Bild anfassen und ziehen.'
               : 'So geht’s: Kamera auf eine freie Wand richten und langsam bewegen, bis die Wand erkannt ist. Antippen setzt das Bild, ziehen verschiebt es.'}
           {' '}Die Darstellung kann je nach Gerät und Abstand leicht abweichen. Miss vor dem Kauf an deiner Wand nach.
         </p>

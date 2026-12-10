@@ -42,8 +42,13 @@ async function fahreUndMiss(h, schritte, soll) {
   return max;
 }
 
+/** Warten, bis das Handy die Wand gemessen hat (vorher schwebt das Ziel im geschätzten Abstand von 1 m). */
+async function warteWand(h, timeout = 20000) {
+  await h.seite.waitForFunction(() => { const d = window.__wandAr?.diagnose(); return !!d && d.phase === 'zielen' && !d.geschaetzt; }, null, { timeout });
+}
+
 async function aufhaengen(h) {
-  await h.wartePhase('zielen', 20000);
+  await warteWand(h);
   await h.warte(600);
   await h.seite.locator('.xr-aufhaengen').tap();
   await h.wartePhase('haengt');
@@ -113,13 +118,16 @@ const szenen = {
     const h = await neueSeite(b, { vorher: () => { window.__arSim.raum('weiss'); } });
     await h.starteAr();
     await h.warte(3500);
-    pruefe('ohne Treffer bleibt die Suche ruhig', (await h.phase()) === 'suchen');
+    const dw = await h.diagnose();
+    pruefe('ohne Treffer schwebt das Ziel im festen Abstand', dw.phase === 'zielen' && dw.geschaetzt === true);
     await h.foto('weiss-1-suchen');
     await h.gehe([{ ms: 1500, yaw: 24, pitch: -27 }, { ms: 1500 }]);
-    pruefe('Streifen am Sideboard reicht zum Erkennen', (await h.phase()) === 'zielen', JSON.stringify((await h.diagnose()).wand?.quelle));
+    const dw2 = await h.diagnose();
+    pruefe('Streifen am Sideboard reicht zum Erkennen', dw2.phase === 'zielen' && !dw2.geschaetzt, JSON.stringify(dw2.wand?.quelle));
     await h.foto('weiss-2-streifen');
     await h.gehe([{ ms: 1500, yaw: 0, pitch: 0 }, { ms: 500 }]);
-    pruefe('Ziel bleibt auf der glatten Fläche erhalten', (await h.phase()) === 'zielen');
+    const dw3 = await h.diagnose();
+    pruefe('Ziel bleibt auf der glatten Fläche erhalten', dw3.phase === 'zielen' && !dw3.geschaetzt);
     await h.foto('weiss-3-mitte');
     await h.seite.locator('.xr-aufhaengen').tap();
     await h.wartePhase('haengt');
@@ -140,7 +148,9 @@ const szenen = {
   async nurBoden(b) {
     const h = await neueSeite(b, { vorher: () => { window.__arSim.raum('nurBoden'); } });
     await h.starteAr();
-    await h.seite.locator('.xr-karte .xr-knopf').waitFor({ state: 'visible', timeout: 15000 });
+    await h.wartePhase('zielen', 20000);
+    await h.seite.locator('.xr-link.klein').tap();
+    await h.seite.locator('.xr-karte .xr-knopf').waitFor({ state: 'visible', timeout: 5000 });
     await h.foto('boden-1-hilfe');
     await h.seite.locator('.xr-karte .xr-knopf').tap();
     await h.wartePhase('boden');
@@ -157,7 +167,8 @@ const szenen = {
     await h.seite.locator('.xr-aufhaengen').tap();
     await h.warte(300);
     await h.gehe([{ ms: 1200, yaw: 0, pitch: 0 }, { ms: 500 }]);
-    pruefe('nach zwei Punkten steht die Wand', (await h.phase()) === 'zielen', JSON.stringify((await h.diagnose()).wand?.quelle));
+    const db = await h.diagnose();
+    pruefe('nach zwei Punkten steht die Wand', db.phase === 'zielen' && !db.geschaetzt && db.wand?.quelle === 'boden', JSON.stringify(db.wand?.quelle));
     await h.foto('boden-4-zielen');
     await h.seite.locator('.xr-aufhaengen').tap();
     await h.wartePhase('haengt');
@@ -320,7 +331,7 @@ const szenen = {
     await h.seite.waitForFunction(() => document.querySelector('.xr-overlay')?.getAttribute('data-phase') === 'aus', null, { timeout: 5000 });
     pruefe('Ende von außen räumt auf', true);
     await h.starteAr();
-    await h.wartePhase('zielen', 20000);
+    await warteWand(h);
     pruefe('dritter Start funktioniert', true);
     pruefe('keine Seitenfehler', h.fehler.filter((f) => !f.includes('404') && !f.includes('.glb')).length === 0, h.fehler.filter((f) => !f.includes('404') && !f.includes('.glb')).join(' | '));
     await h.schliesse();
@@ -330,7 +341,7 @@ const szenen = {
   async gesten(b) {
     const h = await neueSeite(b);
     await h.starteAr();
-    await h.wartePhase('zielen', 20000);
+    await warteWand(h);
     await h.warte(600);
     // Doppeltipp auf „Hier aufhängen“
     const knopf = await h.seite.locator('.xr-aufhaengen').boundingBox();
@@ -414,7 +425,7 @@ const szenen = {
     // 1) starkes Rauschen: Zielkreis muss ruhig bleiben
     let h = await neueSeite(b, { vorher: () => { Object.assign(window.__arSim.optionen, { rauschen: 0.012, normalRauschen: 2.5 }); } });
     await h.starteAr();
-    await h.wartePhase('zielen', 20000);
+    await warteWand(h);
     await h.warte(1500);
     await h.sim(() => { window.__arSim.optionen.zittern = false; });
     await h.warte(300);
@@ -498,6 +509,88 @@ const szenen = {
     if (n > 1) { await chips.first().tap(); await h.warte(800); }
     const d2 = await h.diagnose();
     pruefe('Breite des Sets lässt sich ändern', n > 1 && Math.abs(d2.groesse.w - d.groesse.w) > 0.05, `jetzt ${Math.round(d2.groesse.w * 100)} cm breit`);
+    await h.schliesse();
+  },
+
+  /** Platzieren mit festem Abstand: 1 m vor die Wand stellen, aufhängen, weggehen. Ohne jede Wanderkennung. */
+  async abstand(b) {
+    const tiefeZurWand = (l) => l.p[2] + 2.5; // + = vor der Wand (zum Raum hin), − = dahinter
+    // a) genau 1 m, Wand wird nie erkannt
+    let h = await neueSeite(b, { vorher: () => { window.__arSim.raum('nurBoden'); window.__arSim.kamera.pos = [0, 1.5, -1.5]; } });
+    await h.starteAr();
+    await h.wartePhase('zielen', 8000);
+    await h.warte(500);
+    const d0 = await h.diagnose();
+    pruefe('Bild erscheint sofort, ohne dass eine Wand erkannt ist', d0.geschaetzt === true && !d0.wand && (await h.seite.locator('.xr-karte.oben').textContent()).includes('1 m vor die Wand'));
+    await h.foto('abstand-1-schwebt');
+    await h.seite.locator('.xr-aufhaengen').tap();
+    await h.wartePhase('haengt');
+    await h.warte(400);
+    let start = await h.wahreLage();
+    pruefe('genau 1 m: Bild sitzt auf der Wand', Math.abs(tiefeZurWand(start)) < 0.03 && winkelGrad(start.n, [0, 0, 1]) < 2, `Tiefe ${cm(Math.abs(tiefeZurWand(start)))}, Drehung ${winkelGrad(start.n, [0, 0, 1]).toFixed(1)}°, Anker: ${start.anker}`);
+    await h.foto('abstand-2-haengt');
+    let soll = { p: start.p, n: start.n };
+    let m = await fahreUndMiss(h, RUNDGANG, soll);
+    pruefe('bleibt beim Weggehen und Herumlaufen an der Stelle', m.seit < 0.012 && m.tiefe < 0.012, `seitlich max. ${cm(m.seit)}, Tiefe max. ${cm(m.tiefe)}, Neigung max. ${m.winkel.toFixed(2)}°`);
+    await h.foto('abstand-3-weggegangen');
+    await h.schliesse();
+
+    // b) zu nah (75 cm statt 1 m) und 7° schief gehalten: Fehler bleibt, lässt sich von Hand nachstellen
+    h = await neueSeite(b, { vorher: () => { window.__arSim.raum('nurBoden'); window.__arSim.kamera.pos = [0, 1.5, -1.75]; window.__arSim.kamera.yaw = (7 * Math.PI) / 180; } });
+    await h.starteAr();
+    await h.wartePhase('zielen', 8000);
+    await h.warte(500);
+    await h.seite.locator('.xr-aufhaengen').tap();
+    await h.wartePhase('haengt');
+    await h.warte(400);
+    start = await h.wahreLage();
+    const fehlerTiefe = tiefeZurWand(start);
+    pruefe('75 cm statt 1 m: Bild liegt wie erwartet rund 25 cm hinter der Wand', fehlerTiefe < -0.2 && fehlerTiefe > -0.3, `Tiefe ${cm(fehlerTiefe)}, Drehung ${winkelGrad(start.n, [0, 0, 1]).toFixed(1)}°`);
+    await h.gehe([{ ms: 1200, pos: [0.9, 1.5, -0.6], yaw: 25 }, { ms: 300 }]);
+    await h.foto('abstand-4-zu-nah-seitlich');
+    const naeher = h.seite.locator('.xr-tiefe button').first();
+    pruefe('Nachstellen wird angeboten', (await h.seite.locator('.xr-tiefe').count()) === 1);
+    for (let i = 0; i < 5; i++) { await naeher.tap(); await h.warte(150); }
+    const nachgestellt = await h.wahreLage();
+    pruefe('fünfmal „näher“ rückt das Bild 25 cm heran', Math.abs(tiefeZurWand(nachgestellt)) < 0.04, `Tiefe jetzt ${cm(Math.abs(tiefeZurWand(nachgestellt)))}`);
+    soll = { p: nachgestellt.p, n: nachgestellt.n };
+    m = await fahreUndMiss(h, RUNDGANG.slice(0, 3), soll);
+    pruefe('bleibt nach dem Nachstellen stehen', m.seit < 0.012 && m.tiefe < 0.012, `seitlich max. ${cm(m.seit)}`);
+    await h.schliesse();
+
+    // c) zu nah und schief, die Wand wird später doch erkannt: Bild rückt von selbst an die echte Wand
+    h = await neueSeite(b, { vorher: () => { window.__arSim.raum('spaet'); window.__arSim.kamera.pos = [0.2, 1.5, -1.7]; window.__arSim.kamera.yaw = (6 * Math.PI) / 180; } });
+    await h.starteAr();
+    await h.wartePhase('zielen', 8000);
+    await h.warte(500);
+    await h.seite.locator('.xr-aufhaengen').tap();
+    await h.wartePhase('haengt');
+    await h.warte(300);
+    start = await h.wahreLage();
+    const vorher = { tiefe: tiefeZurWand(start), winkel: winkelGrad(start.n, [0, 0, 1]) };
+    await h.gehe([{ ms: 2500, pos: [0.2, 1.5, 0], yaw: 0 }, { ms: 6500 }]);
+    const dc = await h.diagnose();
+    const ende = await h.wahreLage();
+    pruefe('Wand später erkannt: Bild rückt von selbst an die echte Wand', dc.geschaetzt === false && Math.abs(tiefeZurWand(ende)) < 0.015 && winkelGrad(ende.n, [0, 0, 1]) < 1.5,
+      `vorher Tiefe ${cm(vorher.tiefe)} und ${vorher.winkel.toFixed(1)}° schief, danach ${cm(Math.abs(tiefeZurWand(ende)))} und ${winkelGrad(ende.n, [0, 0, 1]).toFixed(1)}°`);
+    pruefe('dabei bleibt es seitlich an der Stelle', Math.hypot(ende.p[0] - start.p[0], ende.p[1] - start.p[1]) < 0.04, `seitlich ${cm(Math.hypot(ende.p[0] - start.p[0], ende.p[1] - start.p[1]))}`);
+    pruefe('Nachstellen verschwindet, sobald die Wand gemessen ist', (await h.seite.locator('.xr-tiefe').count()) === 0);
+    await h.foto('abstand-5-nachgerueckt');
+    soll = { p: [ende.p[0], ende.p[1], -2.5], n: [0, 0, 1] };
+    m = await fahreUndMiss(h, RUNDGANG.slice(0, 4), soll);
+    pruefe('danach fest an der Wand', m.seit < 0.012 && m.tiefe < 0.02, `seitlich max. ${cm(m.seit)}, Tiefe max. ${cm(m.tiefe)}`);
+    await h.schliesse();
+
+    // d) normales Zimmer, 1 m vor der Wand: erst geschätzt, dann übernimmt die gemessene Wand ohne Sprung im Ablauf
+    h = await neueSeite(b, { vorher: () => { window.__arSim.kamera.pos = [0, 1.5, -1.4]; } });
+    await h.starteAr();
+    await h.wartePhase('zielen', 8000);
+    const erst = await h.diagnose();
+    await warteWand(h);
+    await h.warte(600);
+    const z = await h.sim(() => window.__arSim.wahr(window.__wandAr.diagnose().ziel.p));
+    pruefe('gemessene Wand übernimmt das schwebende Ziel', erst.geschaetzt === true && Math.abs(z[2] + 2.5) < 0.08, `Ziel ${cm(Math.abs(z[2] + 2.5))} von der Wand`);
+    pruefe('keine Seitenfehler', h.fehler.filter((f) => !f.includes('404') && !f.includes('.glb')).length === 0, h.fehler.filter((f) => !f.includes('404') && !f.includes('.glb')).join(' | '));
     await h.schliesse();
   },
 };

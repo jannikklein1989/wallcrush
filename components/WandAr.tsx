@@ -36,7 +36,6 @@ type Props = {
 };
 
 /** Nach so vielen Millisekunden ohne erkannte Wand erscheint die Hilfe. */
-const HILFE_NACH = 9000;
 const debugAn = () => typeof location !== 'undefined' && location.search.includes('debug=ar');
 
 const WandAr = forwardRef<WandArHandle, Props>(function WandAr({ einzelbilder, wandset, modus, kanten, setBreiten, bild, onLog, onEnde }, ref) {
@@ -44,7 +43,7 @@ const WandAr = forwardRef<WandArHandle, Props>(function WandAr({ einzelbilder, w
   const sitzung = useRef<ArSitzung | null>(null);
   const sessionRef = useRef<XRSession | null>(null);
   const [an, setAn] = useState(false);
-  const [status, setStatus] = useState<ArStatus>({ phase: 'suchen', tracking: true, greift: false, bodenPunkte: 0, bodenZiel: false, wandBekannt: false, bodenBekannt: false });
+  const [status, setStatus] = useState<ArStatus>({ phase: 'suchen', tracking: true, greift: false, bodenPunkte: 0, bodenZiel: false, wandBekannt: false, bodenBekannt: false, geschaetzt: false });
   const [wahl, setWahl] = useState<WandArWahl>({ auswahl: 0, kante: 60, setBreite: 150, rahmen: 'ohne' });
   const wahlRef = useRef(wahl);
   wahlRef.current = wahl;
@@ -137,12 +136,9 @@ const WandAr = forwardRef<WandArHandle, Props>(function WandAr({ einzelbilder, w
   };
 
   // Hilfe anbieten, wenn länger keine Wand gefunden wird
-  const sucht = an && status.phase === 'suchen' && !status.wandBekannt;
-  useEffect(() => {
-    if (!sucht) { setHilfe(false); return; }
-    const t = window.setTimeout(() => setHilfe(true), HILFE_NACH);
-    return () => window.clearTimeout(t);
-  }, [sucht]);
+  // Die Karte „Wand genau einmessen“ gehört zum Zielen: bei jedem anderen Schritt schließen
+  const zielt = an && (status.phase === 'zielen' || status.phase === 'suchen');
+  useEffect(() => { if (!zielt) setHilfe(false); }, [zielt]);
   // Bedienhinweis nach dem Aufhängen kurz zeigen
   const haengt = an && status.phase === 'haengt';
   useEffect(() => {
@@ -189,23 +185,27 @@ const WandAr = forwardRef<WandArHandle, Props>(function WandAr({ einzelbilder, w
           {status.wandBekannt ? (
             <>
               <p>Schwenk zurück zu deiner Wand.</p>
-              <button className="xr-link" data-ui onClick={() => sitzung.current?.zurueck()}>Andere Wand suchen</button>
+              <button className="xr-link" data-ui onClick={() => sitzung.current?.zurueck()}>Andere Wand nehmen</button>
             </>
           ) : (
-            <>
-              <p>Richte die Kamera auf deine Wand und bewege das Handy langsam hin und her.</p>
-              <p className="xr-klein">Am schnellsten klappt es an einer Kante, einem Möbel oder der Fußleiste.</p>
-            </>
+            <p>Halte das Handy aufrecht vor deine Wand.</p>
           )}
         </div>
       )}
 
-      {phase === 'suchen' && hilfe && (
+      {phase === 'zielen' && status.geschaetzt && !hilfe && (
+        <div className="xr-karte oben" role="status">
+          <strong>So geht’s</strong>
+          <p>Stell dich etwa <b>1 m vor die Wand</b> und halte das Handy gerade davor. Dann aufhängen und zurückgehen.</p>
+        </div>
+      )}
+
+      {hilfe && (phase === 'suchen' || phase === 'zielen') && (
         <div className="xr-karte" data-ui>
-          <strong>Die Wand wird nicht erkannt?</strong>
-          <p>Glatte, einfarbige Wände bieten der Kamera keinen Halt. Ziel kurz auf etwas an der Wand, zum Beispiel eine Steckdose, ein Möbel oder die Fußleiste. Sobald der Zielkreis da ist, kannst du frei über die Wand schwenken.</p>
+          <strong>Wand genau einmessen</strong>
+          <p>Meist erkennt das Handy die Wand von selbst, sobald es etwas Struktur sieht, zum Beispiel eine Steckdose, ein Möbel oder die Fußleiste. Bei glatten weißen Wänden klappt das oft nicht. Dann hilft das Einmessen über zwei Punkte an der Bodenkante.</p>
           <button className="xr-knopf" onClick={() => { setHilfe(false); sitzung.current?.bodenStarten(); }}>Über den Boden einmessen</button>
-          <button className="xr-link" onClick={() => setHilfe(false)}>Weiter suchen</button>
+          <button className="xr-link" onClick={() => setHilfe(false)}>Zurück</button>
         </div>
       )}
 
@@ -230,18 +230,26 @@ const WandAr = forwardRef<WandArHandle, Props>(function WandAr({ einzelbilder, w
         </>
       )}
 
-      {phase === 'zielen' && (
+      {phase === 'zielen' && !hilfe && (
         <div className="xr-unten" data-ui>
           <button className="xr-aufhaengen" onClick={() => sitzung.current?.haengeAuf()}>
             <ZielKreuz size={22} /> Hier aufhängen
           </button>
-          <p className="xr-klein mitte">Echte Größe · {masse}</p>
+          <p className="xr-klein mitte">{status.geschaetzt ? `Abstand geschätzt (1 m) · ${masse}` : `Wand erkannt · echte Größe ${masse}`}</p>
+          {status.geschaetzt && <button className="xr-link klein" onClick={() => setHilfe(true)}>Wand lieber genau einmessen</button>}
         </div>
       )}
 
       {phase === 'haengt' && (
         <div className="xr-unten" data-ui>
           {tipp && <p className="xr-klein mitte">Hängt! Zum Verschieben anfassen und ziehen.</p>}
+          {status.geschaetzt && (
+            <div className="xr-tiefe" role="group" aria-label="Abstand zur Wand nachstellen">
+              <button aria-label="Bild 5 cm näher zu mir" onClick={() => sitzung.current?.tiefe(0.05)}>− näher</button>
+              <span>Rutscht es beim Gehen?<br />Abstand nachstellen</span>
+              <button aria-label="Bild 5 cm weiter weg" onClick={() => sitzung.current?.tiefe(-0.05)}>weiter +</button>
+            </div>
+          )}
           {!istSet && einzelbilder.length > 1 && (
             <div className="xr-wechsel">
               <button className="xr-rund klein" aria-label="Vorheriges Bild" onClick={() => aendere({ auswahl: (wahl.auswahl - 1 + einzelbilder.length) % einzelbilder.length })}><Zurueck size={18} /></button>

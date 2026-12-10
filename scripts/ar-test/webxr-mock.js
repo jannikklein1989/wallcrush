@@ -100,6 +100,12 @@
       r[0].erkannt = { ab: 2500, mitteU: -1.1, mitteV: -0.75, halbU: 0.45, halbV: 0.3, wachstum: 0, fehler0: 0.05, tau: 3000 };
       return r;
     },
+    /** Rückwand wird erst nach 7 Sekunden erkannt (Platzieren mit festem Abstand, danach rückt das Bild nach). */
+    spaet: () => {
+      const r = raeume.standard();
+      r[0].erkannt = { ab: 7000, mitteU: 0, mitteV: 0, halbU: 1.2, halbV: 1, wachstum: 0.3, fehler0: 0.02, tau: 1500 };
+      return r;
+    },
     /** Rückwand wird gar nicht erkannt, nur der Boden. */
     nurBoden: () => {
       const r = raeume.standard();

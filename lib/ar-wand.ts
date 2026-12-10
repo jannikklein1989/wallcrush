@@ -152,6 +152,57 @@ export class Wandfinder {
   }
 }
 
+/** Fester Abstand (m), in dem man sich fürs Platzieren ohne Wanderkennung vor die Wand stellt. */
+export const ABSTAND_FEST = 1;
+
+/**
+ * Platzieren mit festem Abstand: Annahme „die Wand steht `abstand` Meter vor dem Handy und das Handy wird
+ * gerade davor gehalten“. Liefert die angenommene Wandebene und den Punkt, auf den das Handy zeigt.
+ * Funktioniert ohne jede Flächenerkennung, also auch vor glatten weißen Wänden.
+ */
+export function wandImAbstand(blick: Strahl, abstand = ABSTAND_FEST) {
+  const h = Math.hypot(blick.d.x, blick.d.z);
+  if (h < 0.62) return null; // steiler als rund 50°: Das Handy zeigt auf Boden oder Decke
+  const n = new Vector3(-blick.d.x / h, 0, -blick.d.z / h);
+  const t = abstand / h;
+  return { p: blick.o.clone().addScaledVector(blick.d, t), n, abstand: t };
+}
+
+/**
+ * „Wandschnapp“: Ein Bild, das nur über den geschätzten Abstand hängt, rückt an die echte Wand, sobald das
+ * Handy sie dort doch noch erkennt. Sammelt Wandtreffer im Bereich des Bildes und liefert die neue Bildlage,
+ * wenn genug davon dieselbe Ebene beschreiben.
+ */
+export class Wandschnapp {
+  private proben: { p: Vector3; n: Vector3; zeit: number }[] = [];
+  static readonly minProben = 12;
+  static readonly fenster = 3000;
+  static readonly maxStreuung = 0.03;
+  static readonly maxVersatz = 0.6;
+  static readonly minGleich = 0.9; // bis rund 26° Abweichung der Richtung
+
+  reset() { this.proben = []; }
+
+  messe(probe: Probe, bild: Probe, zeit: number): Probe | null {
+    if (bild.n.dot(probe.n) < Wandschnapp.minGleich) return null;
+    if (Math.abs(vorEbene(bild, probe.p)) > Wandschnapp.maxVersatz) return null;
+    this.proben.push({ p: probe.p.clone(), n: probe.n.clone(), zeit });
+    while (this.proben.length && zeit - this.proben[0].zeit > Wandschnapp.fenster) this.proben.shift();
+    if (this.proben.length > 40) this.proben.shift();
+    if (this.proben.length < Wandschnapp.minProben) return null;
+    const n = new Vector3();
+    for (const q of this.proben) n.add(q.n);
+    n.setY(0);
+    if (n.lengthSq() < 1e-6) return null;
+    n.normalize();
+    const lagen = this.proben.map((q) => n.dot(q.p)).sort((a, b) => a - b);
+    const q = (f: number) => lagen[Math.min(lagen.length - 1, Math.floor(f * lagen.length))];
+    if (q(0.8) - q(0.2) > Wandschnapp.maxStreuung) return null;
+    // Bildmitte senkrecht auf die gemessene Ebene setzen
+    return { p: bild.p.clone().addScaledVector(n, q(0.5) - n.dot(bild.p)), n };
+  }
+}
+
 /** Wand aus zwei Punkten der Bodenkante (Fußleiste). Die Normale zeigt zur Kamera. */
 export function wandAusBodenkante(a: Vector3, b: Vector3, kamera: Vector3): Probe | null {
   const entlang = new Vector3(b.x - a.x, 0, b.z - a.z);

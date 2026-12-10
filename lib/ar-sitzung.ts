@@ -12,8 +12,8 @@
  */
 import * as T from 'three';
 import {
-  Wandfinder, Wandhaftung, imBild, passt, strahlAufWand, strahlAusBildschirm, strahlAusPose, vorEbene,
-  wandAusBodenkante, wandBasis, wandProbe, type Probe, type Strahl,
+  Wandfinder, Wandhaftung, Wandschnapp, imBild, passt, strahlAufWand, strahlAusBildschirm, strahlAusPose, vorEbene,
+  wandAusBodenkante, wandBasis, wandImAbstand, wandProbe, type Probe, type Strahl,
 } from './ar-wand';
 
 export type ArPhase = 'suchen' | 'zielen' | 'haengt' | 'boden';
@@ -30,6 +30,8 @@ export type ArStatus = {
   wandBekannt: boolean;
   /** Der Boden wurde schon einmal gesehen (Voraussetzung fürs Einmessen über die Bodenkante) */
   bodenBekannt: boolean;
+  /** Ziel bzw. Bild sitzt auf dem geschätzten festen Abstand, nicht auf einer gemessenen Wand */
+  geschaetzt: boolean;
 };
 export type ArRueckruf = {
   status: (s: ArStatus) => void;
@@ -95,6 +97,16 @@ export class ArSitzung {
 
   private finder = new Wandfinder();
   private haftung = new Wandhaftung();
+  private schnapp = new Wandschnapp();
+  /** Bild rückt gerade an die doch noch erkannte Wand */
+  private schnappZiel: Probe | null = null;
+  /** Geglättete Lage des schwebenden Ziels beim Platzieren mit festem Abstand */
+  private schwebe: Probe | null = null;
+  private zielGeschaetzt = false;
+  private zielWechsel = 0;
+  private ohneZielSeit = 0;
+  /** Woher die Wand des hängenden Bildes stammt */
+  private bildQuelle: 'treffer' | 'boden' | 'abstand' = 'treffer';
   private phase: ArPhase = 'suchen';
   private letzterStatus = '';
 
@@ -121,7 +133,7 @@ export class ArSitzung {
   private ankerOk = false;
 
   // Wünsche aus der Oberfläche, die nur innerhalb eines XR-Bildes erfüllbar sind
-  private wunsch = { aufhaengen: false, bodenPunkt: false, neuVerankern: false };
+  private wunsch = { aufhaengen: false, bodenPunkt: false, neuVerankern: false, tiefe: 0 };
   private sperreBis = 0;
 
   // Eingabe
@@ -325,7 +337,10 @@ export class ArSitzung {
   zurueck = () => {
     this.sperre();
     if (this.phase === 'haengt' && this.bild) {
-      this.finder.setze(this.bild.p, this.bild.n, this.letzteZeit, this.finder.wand?.quelle ?? 'treffer');
+      // Gemessene Wand behalten. Ein nur geschätzter Abstand wird neu geschätzt.
+      if (this.bildQuelle === 'abstand') this.finder.reset();
+      else this.finder.setze(this.bild.p, this.bild.n, this.letzteZeit, this.bildQuelle);
+      this.schnappZiel = null;
       this.loeseAnker();
       this.bild = null;
       this.anker.visible = false;
@@ -354,6 +369,9 @@ export class ArSitzung {
     this.bodenGrafik.visible = false;
     if (this.phase === 'boden') { this.sperre(); this.setzePhase('suchen'); }
   };
+
+  /** Bild von Hand entlang der Wandnormalen rücken (m, + = zum Betrachter). Nur beim geschätzten Abstand. */
+  tiefe = (meter: number) => { if (this.phase === 'haengt' && this.bildQuelle === 'abstand') this.wunsch.tiefe += meter; };
 
   beenden = () => { this.session.end().catch(() => {}); };
 
@@ -555,6 +573,9 @@ export class ArSitzung {
     // Der neue Ursprung ist im bisherigen Koordinatensystem angegeben.
     const wechsel = new T.Matrix4().fromArray(ev.transform.inverse.matrix);
     this.finder.transformiere(wechsel);
+    this.schwebe = null;
+    this.schnappZiel = null;
+    this.schnapp.reset();
     this.bodenPunkte.forEach((p) => p.applyMatrix4(wechsel));
     if (this.bodenHoehe !== null) this.bodenHoehe = new T.Vector3(0, this.bodenHoehe, 0).applyMatrix4(wechsel).y;
     if (this.bild && !this.v.anker) {
@@ -609,15 +630,43 @@ export class ArSitzung {
       let z = gut && blick ? this.finder.ziel(blick) : null;
       // Liegt der Boden näher als der Schnitt mit der Wandebene, zielt man auf den Boden, nicht auf die Wand.
       if (z && bodenAbstand < z.abstand - 0.1) z = null;
+      // Ohne gemessene Wand: fester Abstand. Das Bild schwebt 1 m vor dem Handy, man stellt sich 1 m vor die Wand.
+      let geschaetzt = false;
+      if (!z && gut && blick) {
+        // Eine erkannte Wand, die 1,5 s nicht mehr im Blick ist, wird vergessen: an der neuen Stelle neu beginnen.
+        // Eine von Hand über den Boden eingemessene Wand bleibt.
+        if (this.finder.wand && this.finder.wand.quelle !== 'boden') {
+          if (!this.ohneZielSeit) this.ohneZielSeit = zeit;
+          else if (zeit - this.ohneZielSeit > 1500) { this.finder.reset(); this.cb.log('AR: Wand aus dem Blick, neu'); }
+        }
+        const s = this.finder.wand ? null : wandImAbstand(blick);
+        if (s) {
+          const k = this.schwebe ? 1 - Math.exp(-dt / 70) : 1;
+          if (!this.schwebe) this.schwebe = { p: s.p.clone(), n: s.n.clone() };
+          this.schwebe.p.lerp(s.p, k);
+          this.schwebe.n.lerp(s.n, k).setY(0).normalize();
+          z = { p: this.schwebe.p.clone(), n: this.schwebe.n.clone(), abstand: s.abstand };
+          geschaetzt = true;
+        }
+      }
+      if (!geschaetzt) this.schwebe = null;
+      if (z || !this.finder.wand) this.ohneZielSeit = 0;
       if (z) {
+        if (geschaetzt !== this.zielGeschaetzt && this.ziel.visible) this.zielWechsel = zeit;
+        this.zielGeschaetzt = geschaetzt;
         this.zielZuletzt = zeit;
-        this.ziel.position.copy(z.p);
+        // Beim Wechsel zwischen geschätzter und gemessener Wand kurz gleiten statt springen
+        if (zeit - this.zielWechsel < 350) this.ziel.position.lerp(z.p, 0.3);
+        else this.ziel.position.copy(z.p);
         wandBasis(z.n, this.ziel.quaternion);
         this.ziel.visible = true;
         if (this.phase !== 'zielen') this.setzePhase('zielen');
         if (this.wunsch.aufhaengen) {
           const amTreffer = probe && this.finder.wand && passt(this.finder.wand, probe, 10, 0.05) ? probeTreffer : null;
           this.bild = { p: z.p.clone(), n: z.n.clone() };
+          this.bildQuelle = geschaetzt ? 'abstand' : this.finder.wand?.quelle ?? 'treffer';
+          this.schnapp.reset();
+          this.schnappZiel = null;
           this.haftung.reset();
           this.loeseAnker();
           this.verankere(frame, amTreffer);
@@ -626,7 +675,7 @@ export class ArSitzung {
           this.anker.visible = true;
           this.setzePhase('haengt');
           vibriere(15);
-          this.cb.log(`AR: aufgehängt in ${z.abstand.toFixed(2)} m, Wand aus ${this.finder.wand?.quelle}`);
+          this.cb.log(`AR: aufgehängt in ${z.abstand.toFixed(2)} m, Wand aus ${this.bildQuelle}`);
         }
       } else {
         this.ziel.visible = false;
@@ -646,7 +695,7 @@ export class ArSitzung {
       const w = this.finder.wand;
       this.cb.hud([
         `Phase ${this.phase} · Tracking ${gut ? 'gut' : vp ? 'geschätzt' : 'weg'} · Treffer ${probe ? 'Wand' : boden ? 'Boden' : '–'}`,
-        `Wand ${w ? `${w.quelle} n=${w.n.x.toFixed(2)},${w.n.z.toFixed(2)} Proben ${w.proben}` : '–'}`,
+        `Wand ${w ? `${w.quelle} n=${w.n.x.toFixed(2)},${w.n.z.toFixed(2)} Proben ${w.proben}` : '–'} · Bild ${this.bild ? this.bildQuelle : this.zielGeschaetzt ? 'schwebt 1 m' : '–'}`,
         `Anker ${this.v.anker ? (this.ankerOk ? 'aktiv' : 'ohne Lage') : this.v.neu ? 'kommt' : this.v.geht ? '–' : 'nicht unterstützt'} · Eingabe ${this.eingabeArt} · DOM ${this.domZeiger.size} · XR ${this.xrQuellen.size}`,
       ].join('\n'));
     }
@@ -706,8 +755,11 @@ export class ArSitzung {
     this.folgeAnker(frame, zeit, gut);
     if (this.wunsch.neuVerankern && gut) { this.wunsch.neuVerankern = false; this.verankere(frame, null); }
 
+    if (this.bildQuelle === 'abstand') this.schrittGeschaetzt(zeit, dt, gut, probe);
+    this.wunsch.tiefe = 0;
+
     // Wandhaftung: passende Treffer nahe am Bild messen den Versatz zur echten Wand
-    if (gut && probe && !this.greifen && this.bewegbar && b.n.dot(probe.n) > 0.978
+    if (this.bildQuelle !== 'abstand' && gut && probe && !this.greifen && this.bewegbar && b.n.dot(probe.n) > 0.978
       && imBild(probe.p, b.p, b.n, this.groesse.w, this.groesse.h, 0.35)) {
       this.haftung.messe(vorEbene(b, probe.p), zeit);
     }
@@ -744,6 +796,8 @@ export class ArSitzung {
         g.bewegt = true;
         g.versatz.copy(b.p).sub(t.p);
         this.haftung.reset();
+        this.schnapp.reset();
+        this.schnappZiel = null;
         vibriere(8);
       }
       if (t && g.bewegt) {
@@ -756,6 +810,42 @@ export class ArSitzung {
     this.setzeAnkerLage();
     // Nach längerer Trackingpause lieber ausblenden als an falscher Stelle zeigen
     this.anker.visible = verlorenMs < 1800;
+  }
+
+  /**
+   * Bild hängt nur über den geschätzten Abstand: von Hand nachstellbar, und sobald das Handy die Wand an
+   * dieser Stelle doch erkennt, rückt das Bild von selbst an die echte Wand.
+   */
+  private schrittGeschaetzt(zeit: number, dt: number, gut: boolean, probe: Probe | null) {
+    const b = this.bild!;
+    if (!this.bewegbar || this.greifen) return;
+    if (this.wunsch.tiefe) {
+      b.p.addScaledVector(b.n, this.wunsch.tiefe);
+      this.merkeRelativ();
+      this.schnapp.reset();
+      this.schnappZiel = null;
+    }
+    if (!this.schnappZiel && gut && probe && imBild(probe.p, b.p, b.n, this.groesse.w, this.groesse.h, 0.4)) {
+      this.schnappZiel = this.schnapp.messe(probe, b, zeit);
+      if (this.schnappZiel) this.cb.log(`AR: Wand am Bild erkannt, Versatz ${vorEbene(b, this.schnappZiel.p).toFixed(2)} m`);
+    }
+    const ziel = this.schnappZiel;
+    if (!ziel) return;
+    const weg = ziel.p.distanceTo(b.p);
+    const max = (0.6 * dt) / 1000;
+    if (weg <= max) b.p.copy(ziel.p);
+    else b.p.lerp(ziel.p, max / weg);
+    b.n.lerp(ziel.n, Math.min(1, dt / 200)).setY(0).normalize();
+    if (weg <= max && b.n.dot(ziel.n) > 0.99999) {
+      b.n.copy(ziel.n);
+      this.bildQuelle = 'treffer';
+      this.schnappZiel = null;
+      this.haftung.reset();
+      if (this.v.geht) this.wunsch.neuVerankern = true;
+      vibriere(10);
+      this.cb.hinweis('Wand erkannt. Das Bild sitzt jetzt genau.', 2600);
+    }
+    this.merkeRelativ();
   }
 
   private setzeAnkerLage() {
@@ -782,6 +872,7 @@ export class ArSitzung {
       bodenZiel: !!this.bodenZiel,
       wandBekannt: !!this.finder.wand,
       bodenBekannt: this.bodenHoehe !== null,
+      geschaetzt: this.phase === 'haengt' ? this.bildQuelle === 'abstand' : this.phase === 'zielen' && this.zielGeschaetzt,
     };
     const k = JSON.stringify(s);
     if (k === this.letzterStatus) return;
@@ -799,6 +890,7 @@ export class ArSitzung {
       anker: this.v.anker ? (this.ankerOk ? 'aktiv' : 'ohne Lage') : this.v.neu ? 'kommt' : 'keiner',
       sichtbar: this.anker.visible,
       greift: !!this.greifen?.bewegt,
+      geschaetzt: this.phase === 'haengt' ? this.bildQuelle === 'abstand' : this.phase === 'zielen' && this.zielGeschaetzt,
       groesse: this.groesse,
       tracking: this.trackingGut,
     };

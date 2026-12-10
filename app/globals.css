@@ -407,6 +407,11 @@ html:has(.wand-viewport), html:has(.wand-viewport) body { overflow: hidden; heig
 .xr-rahmen button { width: 40px; height: 40px; border-radius: 999px; border: 2px solid transparent; background: none; display: grid; place-items: center; padding: 0; }
 .xr-rahmen button[aria-pressed='true'] { border-color: #fff; }
 .xr-rahmen .rahmen-muster { width: 24px; height: 24px; border-radius: 999px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.5); }
+.xr-tiefe { display: flex; gap: 6px; padding: 6px; border-radius: 22px; background: rgba(20,19,18,.6); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); align-items: center; }
+.xr-tiefe button { height: 40px; padding: 0 14px; border: 0; border-radius: 999px; background: rgba(255,255,255,.16); color: #fff; font: 600 13px/16px var(--sans); white-space: nowrap; }
+.xr-tiefe span { font: 500 11px/14px var(--mono); text-align: center; padding: 0 4px; }
+.xr-link.klein { margin-top: 0; padding: 6px 12px; font-size: 13px; border-radius: 14px; background: rgba(20,19,18,.6); }
+.xr-karte.oben b { font-weight: 800; }
 .xr-wechsel span { min-width: 120px; max-width: 52vw; text-align: center; font-size: 14px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .xr-karte { position: absolute; left: 16px; right: 16px; top: 50%; transform: translateY(-50%); max-width: 420px; margin: 0 auto; padding: 18px; border-radius: 20px; background: rgba(20,19,18,.82); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); display: grid; gap: 10px; justify-items: center; text-align: center; box-shadow: 0 8px 30px rgba(0,0,0,.35); }
 .xr-karte.oben { top: max(82px, calc(env(safe-area-inset-top) + 68px)); transform: none; padding: 14px 16px; gap: 4px; pointer-events: none; }

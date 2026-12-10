@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3, Matrix4, PerspectiveCamera } from 'three';
 import {
-  GRENZEN, Wandfinder, Wandhaftung, imBild, passt, strahlAufWand, strahlAusBildschirm, strahlAusPose,
+  GRENZEN, Wandfinder, Wandhaftung, Wandschnapp, wandImAbstand, imBild, passt, strahlAufWand, strahlAusBildschirm, strahlAusPose,
   vorEbene, wandAusBodenkante, wandBasis, wandProbe,
 } from '../../lib/ar-wand.ts';
 
@@ -139,4 +139,35 @@ test('strahlAusBildschirm und strahlAusPose passen zur three-Kamera', () => {
   const zum = punkt.clone().sub(s.o).normalize();
   assert.ok(zum.angleTo(s.d) < 1e-5);
   assert.ok(GRENZEN.maxAbstand > 3);
+});
+
+test('wandImAbstand: Wand 1 m vor dem Handy, gerade im Lot, auch wenn das Handy nach oben geneigt ist', () => {
+  const gerade = wandImAbstand({ o: kamera, d: v(0, 0, -1) });
+  nah(gerade.p.z, -1, 1e-9);
+  nah(gerade.n.z, 1, 1e-9);
+  const hoch = wandImAbstand({ o: kamera, d: v(0, 0.5, -1).normalize() });
+  nah(hoch.p.z, -1, 1e-9); // die Wand bleibt 1 m entfernt, das Ziel wandert nur nach oben
+  nah(hoch.p.y, 2, 1e-9);
+  nah(hoch.n.y, 0, 1e-9);
+  const schraeg = wandImAbstand({ o: kamera, d: v(1, 0, -1).normalize() });
+  nah(schraeg.n.x, -Math.SQRT1_2, 1e-9);
+  assert.equal(wandImAbstand({ o: kamera, d: v(0, -1, -0.3).normalize() }), null, 'Handy zeigt auf den Boden');
+});
+
+test('Wandschnapp: rückt ein geschätzt hängendes Bild auf die gemessene Wand, aber nicht auf fremde Flächen', () => {
+  const bild = { p: v(0.1, 1.5, -2.3), n: v(0.1, 0, 1).normalize() }; // 20 cm vor der Wand, 6° schief
+  const s = new Wandschnapp();
+  let ziel = null, zeit = 0;
+  for (let i = 0; i < 20 && !ziel; i++) {
+    zeit += 33;
+    ziel = s.messe({ p: v((i % 5) * 0.05 - 0.1, 1.4 + (i % 3) * 0.1, -2.5 + (i % 2 ? 0.004 : -0.004)), n: v(0, 0, 1) }, bild, zeit);
+  }
+  assert.ok(ziel, 'nach genug Proben steht das Ziel');
+  nah(ziel.p.z, -2.5, 0.006);
+  nah(ziel.p.x, 0.1, 1e-6);
+  nah(ziel.n.z, 1, 1e-6);
+  const fremd = new Wandschnapp();
+  for (let i = 0; i < 30; i++) assert.equal(fremd.messe({ p: v(0, 1.5, -3.2), n: v(0, 0, 1) }, bild, i * 33), null, '90 cm dahinter ist nicht diese Wand');
+  const quer = new Wandschnapp();
+  for (let i = 0; i < 30; i++) assert.equal(quer.messe({ p: v(0, 1.5, -2.4), n: v(1, 0, 0) }, bild, i * 33), null, 'Seitenwand zählt nicht');
 });
