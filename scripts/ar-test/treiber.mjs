@@ -25,7 +25,7 @@ export async function starteBrowser() {
 export async function neueSeite(browser, { pfad = '/motiv/nachtbus/?ar=1&debug=ar', vorher = null } = {}) {
   const kontext = await browser.newContext({
     viewport: { width: 412, height: 892 },
-    deviceScaleFactor: 1,
+    deviceScaleFactor: Number(process.env.AR_DPR) || 1,
     hasTouch: true,
     isMobile: true,
     userAgent: 'Mozilla/5.0 (Linux; Android 15; SM-S921B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Mobile Safari/537.36',
