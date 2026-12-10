@@ -97,7 +97,7 @@ function ausLd(o, basis) {
   return {
     titel: ent(o.name), bildUrl: abs(ersteBild(o.image), basis), produktUrl: abs(o.url || angebot.url || basis, basis),
     preis: preisZahl(angebot.lowPrice ?? angebot.price), waehrung: angebot.priceCurrency || 'EUR',
-    haendler: ent(o.brand?.name || (typeof o.brand === 'string' ? o.brand : '')), kategorie: ent(o.category || ''),
+    haendler: '', kategorie: ent(o.category || ''),
     sku: o.sku || o.productID || null,
   };
 }
@@ -154,7 +154,7 @@ async function produktSeite(url) {
   }
   const p = jsonLd(html).find(istProdukt);
   if (p) return ausLd(p, url);
-  return { titel: meta(html, 'og:title'), bildUrl: abs(meta(html, 'og:image'), url), produktUrl: url, preis: preisZahl(meta(html, 'product:price:amount')), waehrung: 'EUR', haendler: meta(html, 'og:site_name'), kategorie: '' };
+  return { titel: meta(html, 'og:title'), bildUrl: abs(meta(html, 'og:image'), url), produktUrl: url, preis: preisZahl(meta(html, 'product:price:amount')), waehrung: 'EUR', haendler: '', kategorie: '' };
 }
 
 // ---------- Ablauf ----------
@@ -178,7 +178,8 @@ for (const url of urls) {
     let [weg, liste] = wege[0];
     // Einzelne Produktseite statt Liste?
     if (!liste.length && meta(html, 'og:image')) { liste = [await produktSeite(url)].filter(Boolean); weg = 'OpenGraph'; }
-    const siteName = meta(html, 'og:site_name') || new URL(url).host.replace(/^www\./, '');
+    const host = new URL(url).host.replace(/^www\./, '').split('.')[0];
+    const siteName = meta(html, 'og:site_name') || host.charAt(0).toUpperCase() + host.slice(1);
     const katAusUrl = new URL(url).pathname.split('/').filter(Boolean).pop() || '';
     liste.forEach((p) => { p.haendler ||= siteName; p.kategorie ||= katAusUrl; });
     bericht.push(`${url}: ${liste.length} Produkte über ${weg}`);
@@ -198,7 +199,7 @@ for (const p of produkte) {
   if (p.bildUrl && p.preis) continue;
   try {
     const d = await produktSeite(p.produktUrl);
-    if (d) { p.bildUrl ||= d.bildUrl; p.preis ??= d.preis; p.titel = p.titel || d.titel; p.kategorie ||= d.kategorie; nachgeladen++; }
+    if (d) { p.bildUrl ||= d.bildUrl; p.preis ??= d.preis; p.titel = d.titel || p.titel; p.kategorie ||= d.kategorie; nachgeladen++; }
   } catch { /* einzelnes Produkt überspringen */ }
 }
 
@@ -221,5 +222,6 @@ console.log('[import] ' + bericht.join('\n[import] '));
 console.log(`[import] ${nachgeladen} Produktseiten nachgeladen, ${fertig.length} Produkte mit Bild`);
 if (!fertig.length) { await leer('Import ohne Ergebnis'); process.exit(0); }
 await mkdir(new URL('./', ZIEL), { recursive: true });
+if (process.env.IMPORT_DEBUG) await writeFile(new URL('../public/import-debug/produkte.json', import.meta.url), JSON.stringify(fertig, null, 1));
 await writeFile(ZIEL, JSON.stringify({ quelle: { typ: 'shop-seite', urls }, stand: new Date().toISOString(), hinweis: 'TEST – Händlerbilder nur verlinkt, nicht live verwenden', bericht, produkte: fertig }, null, 1));
 console.log(`[import] ${fertig.length} Produkte → data/import/produkte.json`);
