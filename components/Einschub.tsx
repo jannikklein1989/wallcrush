@@ -1,0 +1,154 @@
+/**
+ * Einschub in der Bilderwand (erster Vorschlag, 10.12.): Text, Riss, Rückwand oder Abdruck.
+ * Inhalte und Positionen: lib/einschuebe.ts. Lage nach dem Layout: lib/wand.ts (EINSCHUB_LISTE).
+ */
+import type { EinschubFertig } from '@/lib/wand';
+
+type Props = {
+  einschub: EinschubFertig;
+  gedimmt: boolean;
+  onZiel: (stil: string) => void;
+  onFokus: () => void;
+};
+
+// Kleiner fester Zufall je Einschub, damit Loch und Riss bei jedem Laden gleich aussehen
+function zufall(text: string) {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+  return () => {
+    h = Math.imul(h ^ (h >>> 15), 2246822507);
+    h = Math.imul(h ^ (h >>> 13), 3266489909);
+    return ((h ^= h >>> 16) >>> 0) / 4294967296;
+  };
+}
+
+/** Ausgefranster Umriss eines Lochs in einem Rechteck (Koordinaten in viewBox-Einheiten). */
+function lochPfad(w: number, h: number, r: () => number) {
+  const pts: [number, number][] = [];
+  const rand = Math.min(w, h) * 0.08;
+  const n = 7;
+  const j = () => (r() - 0.5) * rand * 1.6;
+  for (let i = 0; i < n; i++) pts.push([rand + ((w - 2 * rand) * i) / n + j(), rand + j()]);
+  for (let i = 0; i < n; i++) pts.push([w - rand + j(), rand + ((h - 2 * rand) * i) / n + j()]);
+  for (let i = 0; i < n; i++) pts.push([w - rand - ((w - 2 * rand) * i) / n + j(), h - rand + j()]);
+  for (let i = 0; i < n; i++) pts.push([rand + j(), h - rand - ((h - 2 * rand) * i) / n + j()]);
+  return 'M' + pts.map((p) => p.map((v) => v.toFixed(1)).join(' ')).join(' L') + ' Z';
+}
+
+/** Riss: Hauptlinie quer durch, zwei Abzweige. */
+function rissPfade(w: number, h: number, r: () => number) {
+  const haupt: [number, number][] = [];
+  const schritte = 17;
+  let y = h * (0.3 + r() * 0.2);
+  for (let i = 0; i <= schritte; i++) {
+    haupt.push([(w * i) / schritte, y]);
+    y = Math.max(h * 0.12, Math.min(h * 0.72, y + (r() - 0.5) * h * 0.38));
+  }
+  const ast = (start: number, richtung: number) => {
+    const [x0, y0] = haupt[start];
+    const p: [number, number][] = [[x0, y0]];
+    let x = x0, yy = y0;
+    for (let i = 0; i < 4; i++) {
+      x += w * (0.05 + r() * 0.05);
+      yy += richtung * h * (0.08 + r() * 0.1);
+      p.push([x, yy]);
+    }
+    return p;
+  };
+  const zuPfad = (p: [number, number][]) => 'M' + p.map((q) => q.map((v) => v.toFixed(1)).join(' ')).join(' L');
+  return [zuPfad(haupt), zuPfad(ast(3, 1)), zuPfad(ast(7, -1))];
+}
+
+export default function EinschubFeld({ einschub: e, gedimmt, onZiel, onFokus }: Props) {
+  const h = e.y1 - e.y0;
+  const stil: React.CSSProperties = {
+    left: `calc(${e.x} * var(--u))`,
+    top: `calc(${e.y0} * var(--u))`,
+    width: `calc(${e.w} * var(--u))`,
+    height: `calc(${h} * var(--u))`,
+  };
+  const klasse = `einschub einschub-${e.art}${gedimmt ? ' gedimmt' : ''}`;
+  const beschriftung = e.zeilen[0]?.text;
+
+  if (e.art === 'text') {
+    return (
+      <div className={klasse} style={stil}>
+        {e.titel && <p className="einschub-titel">{e.titel}</p>}
+        {e.zeilen.length > 0 && (
+          <ul>
+            {e.zeilen.map((z, i) => (
+              <li key={i}>
+                {z.ziel ? (
+                  <button type="button" className="einschub-weg" onClick={() => onZiel(z.ziel!)} onFocus={onFokus}>
+                    <span className="pfeil" aria-hidden="true">{z.pfeil}</span>
+                    <span>{z.text}</span>
+                  </button>
+                ) : (
+                  <span className="einschub-zeile">{z.text}</span>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    );
+  }
+
+  // Zeichenfläche in 1/100 u, damit die Form auf Handy und Desktop gleich bleibt
+  const vw = Math.round(e.w * 100);
+  const r = zufall(e.id);
+
+  if (e.art === 'riss') {
+    const vh = Math.round(h * 100);
+    const pfade = rissPfade(vw, vh * 0.8, r);
+    return (
+      <div className={klasse} style={stil} role="img" aria-label={beschriftung ? `Riss in der Wand: ${beschriftung}` : 'Riss in der Wand'}>
+        <svg viewBox={`0 0 ${vw} ${vh}`} preserveAspectRatio="none" aria-hidden="true">
+          {pfade.map((d, i) => (
+            <g key={i}>
+              <path d={d} transform="translate(0 1.4)" className="riss-licht" strokeWidth={i ? 1.6 : 3} />
+              <path d={d} className="riss-linie" strokeWidth={i ? 1.8 : 3.4} />
+            </g>
+          ))}
+        </svg>
+        {beschriftung && <span className="einschub-notiz" aria-hidden="true">{beschriftung}</span>}
+      </div>
+    );
+  }
+
+  if (e.art === 'rueckwand') {
+    const lochH = Math.round(h * 100 * 0.74);
+    const d = lochPfad(vw, lochH, r);
+    const id = `ziegel-${e.id}`;
+    return (
+      <div className={klasse} style={stil} role="img" aria-label={beschriftung ? `Loch in der Wand: ${beschriftung}` : 'Loch in der Wand'}>
+        <svg viewBox={`0 0 ${vw} ${lochH}`} preserveAspectRatio="none" aria-hidden="true">
+          <defs>
+            <pattern id={id} width="30" height="16" patternUnits="userSpaceOnUse">
+              <rect width="30" height="16" fill="#cdbfab" />
+              <rect x="1" y="1" width="28" height="6.5" fill="#a5563d" />
+              <rect x="-14" y="9" width="28" height="6.5" fill="#97492f" />
+              <rect x="16" y="9" width="28" height="6.5" fill="#ad6045" />
+            </pattern>
+            <clipPath id={`${id}-clip`}><path d={d} /></clipPath>
+          </defs>
+          <path d={d} fill={`url(#${id})`} />
+          {/* Schatten der Putzkante oben links, damit das Loch Tiefe bekommt */}
+          <g clipPath={`url(#${id}-clip)`}>
+            <path d={d} fill="none" stroke="rgba(30,20,12,.55)" strokeWidth="14" transform="translate(4 5)" className="loch-schatten" />
+          </g>
+          <path d={d} fill="none" stroke="#f6f3ee" strokeWidth="2.4" strokeLinejoin="round" />
+        </svg>
+        {beschriftung && <span className="einschub-notiz" aria-hidden="true">{beschriftung}</span>}
+      </div>
+    );
+  }
+
+  // Abdruck: hier hing mal ein Poster
+  return (
+    <div className={klasse} style={stil} role="img" aria-label={beschriftung ? `Leerer Platz an der Wand: ${beschriftung}` : 'Leerer Platz an der Wand'}>
+      <span className="nagel" aria-hidden="true" />
+      {beschriftung && <span className="einschub-notiz" aria-hidden="true">{beschriftung}</span>}
+    </div>
+  );
+}

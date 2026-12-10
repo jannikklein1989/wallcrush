@@ -39,6 +39,16 @@ Abweichung vom Designsystem: Logo auf dem Handy 22px statt 28px hoch, damit Lich
 
 AR ist nur in der 3D-Vorschau getestet, nicht auf einem echten iPhone/Android.
 
+## Einschübe in der Wand (erster Vorschlag, 10.12.2026)
+
+Damit die Wand nicht nur aus Postern besteht: 7 Stellen ohne Poster. 4 Texte direkt auf der Wand (davon Wegweiser, die per Tippen sanft zur Stilwelt gleiten und sie kurz hervorheben), 1 Riss, 1 Loch mit Ziegeln dahinter, 1 Abdruck mit Nagel.
+
+| Was | Wo |
+| --- | --- |
+| Texte, Arten, Positionen (pflegbar) | `lib/einschuebe.ts` |
+| Layout: Karten machen Platz, Pfeil + {richtung} automatisch | `lib/wand.ts` (`EINSCHUB_LISTE`) |
+| Darstellung | `components/Einschub.tsx`, `app/globals.css` (`.einschub…`) |
+
 ## Bewusst nicht drin
 
 Keine Suche, keine Filter, keine Preise, kein KI-Generator / Warteliste. AR („An meiner Wand ansehen“) ist nur als Platz in der Motivansicht vorgemerkt (`.ar-platz`). Händler-Links sind Demo-Links.

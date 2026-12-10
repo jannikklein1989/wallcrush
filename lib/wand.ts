@@ -8,6 +8,7 @@
  */
 import { MOTIVE, STILWELTEN } from './daten';
 import type { Motiv } from './typen';
+import { EINSCHUEBE, type Einschub } from './einschuebe';
 
 export const FUGE = 0.1; // in u
 export const SPALTEN_PRO_STIL = 5;
@@ -24,6 +25,17 @@ export type Karte = {
   y: number; // u
   h: number; // u (Breite ist immer 1)
   stil: string; // Stilwelt der Region, in der die Karte liegt
+};
+
+/** Einschub (Text, Riss, Rückwand, Abdruck) nach dem Layout: echte Lage in u. Siehe lib/einschuebe.ts. */
+export type Luecke = Einschub & {
+  x: number; // u
+  y0: number; // u, Oberkante
+  y1: number; // u, Unterkante
+  w: number; // u
+  c0: number;
+  c1: number;
+  stilHier: string; // Stilwelt, in der der Einschub liegt
 };
 
 function rng(seed: number) {
@@ -51,17 +63,45 @@ const regionBei = (c: number, y: number) =>
   REGIONEN.find((r) => c >= r.c0 && c <= r.c1 && y >= r.y0 && y < r.y1) ?? REGIONEN[REGIONEN.length - 1];
 export const farbeVon = (stil: string) => REGIONEN.find((r) => r.stil === stil)?.farbe ?? 'transparent';
 
-function berechne(): Karte[] {
+function berechne(): { karten: Karte[]; luecken: Luecke[] } {
   const r = rng(20261208);
   const karten: Karte[] = [];
   const orte: Record<string, { x: number; y: number }[]> = {};
   const poolVon = (stil: string) => MOTIVE.filter((m) => m.stil === stil);
+  const luecken: (Luecke & { fix: boolean })[] = EINSCHUEBE.map((e) => {
+    const c0 = Math.max(0, Math.min(SPALTEN - e.breite, Math.round(e.spalte)));
+    return {
+      ...e, c0, c1: c0 + e.breite - 1,
+      x: FUGE + c0 * (1 + FUGE), w: e.breite + (e.breite - 1) * FUGE,
+      y0: e.y, y1: e.y + e.hoehe, stilHier: '', fix: false,
+    };
+  });
+  const GROESSTE = Math.max(...MOTIVE.map((m) => m.h / m.w));
 
   for (let s = 0; s < SPALTEN; s++) {
     const x = FUGE + s * (1 + FUGE);
     let y = VERSATZ[s % VERSATZ.length] - 0.2;
     let n = 0;
     while (y < WAND_HOEHE) {
+      // Einschub im Weg? Karten enden spätestens eine Fuge über ihm und gehen eine Fuge darunter weiter.
+      const loch = luecken.filter((l) => s >= l.c0 && s <= l.c1 && l.y1 > y).sort((a, b) => a.y0 - b.y0)[0];
+      let maxH = Infinity;
+      if (loch) {
+        const platz = loch.y0 - FUGE - y;
+        if (platz < GROESSTE) {
+          if (!loch.fix && s === loch.c0) {
+            // Erste Spalte des Einschubs: Einschub rückt direkt unter die Karte darüber
+            loch.y0 = Math.max(0, y);
+            loch.y1 = loch.y0 + loch.hoehe;
+          }
+          loch.fix = true;
+          maxH = loch.y0 - FUGE - y;
+          if (maxH < 0.6) {
+            y = loch.y1 + FUGE;
+            continue;
+          }
+        }
+      }
       const cy = y + 0.7;
       const reg = regionBei(s, cy);
       // Ränder: ~30 % Karten aus der Nachbar-Stilwelt, damit die Bereiche weich ineinander laufen
@@ -72,10 +112,11 @@ function berechne(): Karte[] {
       const stilIdx = STILWELTEN.findIndex((x2) => x2.slug === stilSlug);
       const pool = poolVon(STILWELTEN[stilIdx].slug);
       // Motiv wählen, das den größten Abstand zu seinen bisherigen Vorkommen hat
-      let best: Motiv = pool[0];
-      let bestScore = -1;
+      let best: Motiv | undefined;
+      let bestScore = -Infinity;
       for (const m of pool) {
         const h = 1 / (m.w / m.h);
+        if (h > maxH + 1e-6) continue;
         const cx = x + 0.5;
         const cy = y + h / 2;
         let d = 99;
@@ -83,11 +124,18 @@ function berechne(): Karte[] {
         // Gleiches Format nicht direkt untereinander
         const vorher = karten[karten.length - 1];
         const formatStrafe = n > 0 && vorher && vorher.motiv.format === m.format ? 0.6 : 0;
-        const score = Math.min(d, MIN_ABSTAND * 1.6) - formatStrafe + r() * 0.5;
+        // Vor einem Einschub: Lücke darüber möglichst klein halten
+        const fuellStrafe = maxH < Infinity ? (maxH - h) * 6 : 0;
+        const score = Math.min(d, MIN_ABSTAND * 1.6) - formatStrafe - fuellStrafe + r() * 0.5;
         if (score > bestScore) {
           bestScore = score;
           best = m;
         }
+      }
+      if (!best) {
+        // Kein Motiv passt vor den Einschub (nur möglich, wenn ein Stil kein Querformat hat): darunter weiter
+        y = loch ? loch.y1 + FUGE : WAND_HOEHE;
+        continue;
       }
       const h = best.h / best.w;
       (orte[best.id] ??= []).push({ x: x + 0.5, y: y + h / 2 });
@@ -96,10 +144,12 @@ function berechne(): Karte[] {
       n++;
     }
   }
-  return karten;
+  for (const l of luecken) l.stilHier = regionBei(l.c0, (l.y0 + l.y1) / 2).stil;
+  return { karten, luecken: luecken.map(({ fix: _f, ...l }) => l) };
 }
 
-export const KARTEN: Karte[] = berechne();
+const LAYOUT = berechne();
+export const KARTEN: Karte[] = LAYOUT.karten;
 
 const spX = (c: number) => FUGE + c * (1 + FUGE); // linke Kante einer Spalte in u
 
@@ -175,3 +225,25 @@ export const NAMENSSCHILDER = REGIONEN.map((r) => ({
   x: (spX(r.c0) + spX(r.c1) + 1) / 2,
   y: r.y0 + (r.y0 === 0 ? 0.35 : 0.6),
 }));
+
+const PFEILE = ['→', '↘', '↓', '↙', '←', '↖', '↑', '↗'];
+const RICHTUNGEN = ['rechts', 'rechts unten', 'unten', 'links unten', 'links', 'links oben', 'oben', 'rechts oben'];
+
+export type EinschubZeile = { text: string; ziel?: string; pfeil?: string };
+export type EinschubFertig = Omit<Luecke, 'zeilen'> & { zeilen: EinschubZeile[] };
+
+/** Einschübe mit fertigen Texten: Pfeil und {richtung} zeigen vom Einschub zur Ziel-Stilwelt. */
+export const EINSCHUB_LISTE: EinschubFertig[] = LAYOUT.luecken.map((l) => {
+  const mx = l.x + l.w / 2, my = (l.y0 + l.y1) / 2;
+  return {
+    ...l,
+    zeilen: (l.zeilen ?? []).map((z) => {
+      if (!z.ziel) return { text: z.text ?? '' };
+      const p = startpunkt(z.ziel);
+      const winkel = Math.atan2(p.y - my, p.x - mx); // y nach unten
+      const i = ((Math.round(winkel / (Math.PI / 4)) % 8) + 8) % 8;
+      const name = STILWELTEN.find((s) => s.slug === z.ziel)?.name ?? z.ziel;
+      return { text: (z.text ?? name).replace('{richtung}', RICHTUNGEN[i]), ziel: z.ziel, pfeil: PFEILE[i] };
+    }),
+  };
+});

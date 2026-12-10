@@ -10,7 +10,8 @@ import Link from 'next/link';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { MOTIVE, aehnliche, motivPerSlug, stilName } from '@/lib/daten';
 import type { Motiv } from '@/lib/typen';
-import { FLAECHEN, KARTEN, NAMENSSCHILDER, WAND_BREITE, WAND_HOEHE, karteNaheStart, punktFuerMotiv, startpunkt, type Karte } from '@/lib/wand';
+import { EINSCHUB_LISTE, FLAECHEN, KARTEN, NAMENSSCHILDER, WAND_BREITE, WAND_HOEHE, karteNaheStart, punktFuerMotiv, startpunkt, type EinschubFertig, type Karte } from '@/lib/wand';
+import EinschubFeld from './Einschub';
 import { INSTAGRAM_URL } from '@/lib/sozial';
 import ArSheet from './ArSheet';
 import { BELIEBT } from '@/lib/beliebt';
@@ -56,6 +57,12 @@ const BELIEBT_KARTEN: Record<string, string> = (() => {
   return Object.fromEntries(gewaehlt.map((g) => [g.k.key, g.stadt]));
 })();
 
+// Karten und Einschübe in Lese-Reihenfolge (Spalte für Spalte, oben nach unten), damit Tab sinnvoll durchläuft
+const ELEMENTE: ({ typ: 'karte'; k: Karte } | { typ: 'einschub'; e: EinschubFertig })[] = [
+  ...KARTEN.map((k) => ({ typ: 'karte' as const, k, s: Number(k.key.split('-')[0]), y: k.y })),
+  ...EINSCHUB_LISTE.map((e) => ({ typ: 'einschub' as const, e, s: e.c0, y: e.y0 })),
+].sort((a, b) => a.s - b.s || a.y - b.y);
+
 export default function Wand({ stil }: { stil?: string }) {
   const viewRef = useRef<HTMLDivElement>(null);
   const flaecheRef = useRef<HTMLDivElement>(null);
@@ -70,7 +77,7 @@ export default function Wand({ stil }: { stil?: string }) {
   const [bereit, setBereit] = useState(false);
   const [pille, setPille] = useState<'aus' | 'an' | 'weg'>('aus');
   const [chip, setChip] = useState(!!stil);
-  const [gedimmt, setGedimmt] = useState(false);
+  const [gedimmt, setGedimmt] = useState<string | null>(null); // Stilwelt, die hervorgehoben wird (Rest gedimmt)
   const [offen, setOffen] = useState<Offen | null>(null);
   const [flug, setFlug] = useState<Flug | null>(null);
   const [blass, setBlass] = useState(false);
@@ -180,8 +187,8 @@ export default function Wand({ stil }: { stil?: string }) {
     } catch {}
 
     if (stil && !reduzierteBewegung()) {
-      setGedimmt(true);
-      setTimeout(() => setGedimmt(false), 1800);
+      setGedimmt(stil);
+      setTimeout(() => setGedimmt(null), 1800);
     }
 
     const onResize = () => {
@@ -312,15 +319,31 @@ export default function Wand({ stil }: { stil?: string }) {
     pilleWeg();
     gleite({ x: pos.current.x + v.x, y: pos.current.y + v.y }, 200);
   };
-  const karteFokus = (k: Karte) => {
+  const karteFokus = (k: { x: number; y: number; h: number; w?: number }) => {
     const g = grenzen();
     const l = k.x * u.current + pos.current.x, t = k.y * u.current + pos.current.y;
-    const r = l + u.current, b = t + k.h * u.current;
+    const r = l + (k.w ?? 1) * u.current, b = t + k.h * u.current;
     const rand = 72;
     let nx = pos.current.x, ny = pos.current.y;
     if (l < rand) nx += rand - l; else if (r > g.vw - rand) nx -= r - (g.vw - rand);
     if (t < rand) ny += rand - t; else if (b > g.vh - rand) ny -= b - (g.vh - rand);
     if (nx !== pos.current.x || ny !== pos.current.y) gleite({ x: nx, y: ny }, 300);
+  };
+
+  // Wegweiser (Einschub-Text): Wand gleitet zur Stilwelt, die kurz hervorgehoben wird
+  const dimmTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const zurStilwelt = (ziel: string) => {
+    const p = startpunkt(ziel);
+    const dauer = reduzierteBewegung() ? 0 : 1100;
+    gleite({ x: window.innerWidth / 2 - p.x * u.current, y: window.innerHeight / 2 - p.y * u.current }, dauer);
+    pilleWeg();
+    setTimeout(merkePosition, dauer + 20);
+    if (reduzierteBewegung()) return;
+    if (dimmTimer.current) clearTimeout(dimmTimer.current);
+    dimmTimer.current = setTimeout(() => {
+      setGedimmt(ziel);
+      dimmTimer.current = setTimeout(() => setGedimmt(null), 1400);
+    }, dauer * 0.6);
   };
 
   // ---------- Motiv öffnen / schließen ----------
@@ -541,7 +564,20 @@ export default function Wand({ stil }: { stil?: string }) {
           {NAMENSSCHILDER.map((z) => (
             <span key={z.stil} className="zone-name" aria-hidden="true" style={{ left: `calc(${z.x} * var(--u))`, top: `calc(${z.y} * var(--u))` }}>{z.name}</span>
           ))}
-          {KARTEN.map((k0) => {
+          {ELEMENTE.map((el) => {
+            if (el.typ === 'einschub') {
+              const ein = el.e;
+              return (
+                <EinschubFeld
+                  key={ein.id}
+                  einschub={ein}
+                  gedimmt={!!gedimmt && ein.stilHier !== gedimmt}
+                  onZiel={zurStilwelt}
+                  onFokus={() => karteFokus({ x: ein.x, y: ein.y0, h: ein.y1 - ein.y0, w: ein.w })}
+                />
+              );
+            }
+            const k0 = el.k;
             const e = ersetzt[k0.key];
             const k = e ? { ...k0, motiv: e.motiv, h: e.motiv.h / e.motiv.w } : k0;
             const versteckt = offen?.key === k.key && (offen.phase !== 'schliesst' || !!flug);
@@ -551,7 +587,7 @@ export default function Wand({ stil }: { stil?: string }) {
                 data-key={k.key}
                 href={`/motiv/${k.motiv.slug}/`}
                 aria-label={`${k.motiv.titel}, ${stilName(k.motiv.stil)}`}
-                className={`karte${gedimmt && k.motiv.stil !== stil ? ' gedimmt' : ''}${versteckt ? ' versteckt' : ''}${e ? ' heran' : ''}`}
+                className={`karte${gedimmt && k.motiv.stil !== gedimmt ? ' gedimmt' : ''}${versteckt ? ' versteckt' : ''}${e ? ' heran' : ''}`}
                 style={{
                   left: `calc(${k.x} * var(--u))`, top: `calc(${k.y} * var(--u))`, height: `calc(${k.h} * var(--u))`,
                   ...(e ? { ['--vx' as string]: `${e.vx}px`, ['--vy' as string]: `${e.vy}px`, animationDelay: `${e.delay}ms` } : {}),

@@ -546,3 +546,27 @@ model-viewer::part(default-progress-bar) { display: none; }
 .ar-hinweis h2 { margin: 0 0 12px; }
 .ar-hinweis p { margin: 0; line-height: 1.5; }
 .xr-peilpunkt { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); pointer-events: none; font: 600 26px/1 var(--sans); color: white; text-shadow: 0 0 3px #111, 0 0 6px #111; }
+
+/* Einschübe in der Wand (erster Vorschlag, 10.12.): Text, Riss, Rückwand, Abdruck – siehe lib/einschuebe.ts */
+.einschub { position: absolute; z-index: 1; transition: opacity 200ms ease; }
+.einschub.gedimmt { opacity: 0.28; }
+.einschub-text { display: flex; flex-direction: column; justify-content: center; gap: calc(var(--u) * 0.04); padding: 0 calc(var(--u) * 0.04); cursor: inherit; }
+.einschub-titel { margin: 0; font-family: var(--sans); font-weight: 800; font-size: calc(var(--u) * 0.15); line-height: 1.08; letter-spacing: -0.02em; color: var(--tinte); font-variation-settings: 'opsz' 96; text-wrap: balance; }
+.einschub-text ul { list-style: none; margin: 0; padding: 0; }
+.einschub-zeile, .einschub-weg { font-family: var(--mono); font-size: max(11px, calc(var(--u) * 0.085)); line-height: 1.35; color: var(--tinte-2); letter-spacing: 0.01em; }
+.einschub-weg { display: flex; gap: 0.5em; align-items: baseline; width: 100%; min-height: max(28px, calc(var(--u) * 0.22)); padding: calc(var(--u) * 0.02) 0; border: 0; background: none; text-align: left; cursor: pointer; color: var(--tinte); }
+.einschub-weg .pfeil { flex: none; font-family: var(--sans); font-weight: 700; color: var(--marke); }
+.einschub-weg span:last-child { text-decoration: underline; text-decoration-color: var(--linie-stark); text-underline-offset: 3px; text-decoration-thickness: 1px; }
+@media (hover: hover) { .einschub-weg:hover span:last-child { text-decoration-color: var(--marke); } }
+.einschub-weg:focus-visible { outline-offset: 2px; border-radius: 4px; }
+.einschub-notiz { position: absolute; left: 0; right: 0; bottom: 0; font-family: var(--mono); font-size: max(10px, calc(var(--u) * 0.075)); line-height: 1.3; color: var(--tinte-2); text-align: center; pointer-events: none; }
+.einschub svg { position: absolute; left: 0; top: 0; width: 100%; pointer-events: none; overflow: visible; }
+.einschub-riss svg { height: 80%; }
+.riss-linie { fill: none; stroke: rgba(30, 25, 20, 0.85); stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.riss-licht { fill: none; stroke: rgba(255, 255, 255, 0.75); stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.einschub-riss .einschub-notiz { text-align: right; bottom: 2%; }
+.einschub-rueckwand svg { height: 74%; filter: drop-shadow(0 1px 0 rgba(255,255,255,.6)); }
+.loch-schatten { filter: blur(3px); }
+.einschub-abdruck { border-radius: 2px; background: rgba(255, 255, 255, 0.42); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.5), inset 0 0 calc(var(--u) * 0.08) rgba(120, 100, 80, 0.12); }
+.einschub-abdruck .nagel { position: absolute; left: 50%; top: 9%; width: 7px; height: 7px; margin-left: -3.5px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #bdb6ab, #4a453f 70%); box-shadow: 1px 2px 2px rgba(0, 0, 0, 0.35); }
+.einschub-abdruck .einschub-notiz { top: 50%; bottom: auto; transform: translateY(-50%); padding: 0 10%; }
