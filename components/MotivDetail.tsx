@@ -25,8 +25,8 @@ type Props = {
   blass?: boolean;
 };
 
-export const bildGross = (m: Motiv) => `/motive/gross/${m.id}.webp`;
-export const bildKlein = (m: Motiv) => `/motive/klein/${m.id}.webp`;
+export { bildGross, bildKlein } from '@/lib/datenquelle';
+import { bildGross, bildKlein } from '@/lib/datenquelle';
 
 async function teilen(m: Motiv) {
   const url = `${location.origin}/motiv/${m.slug}/`;
@@ -91,7 +91,7 @@ const MotivDetail = forwardRef<HTMLImageElement, Props>(function MotivDetail(
           {beliebtIn(m.id) && <BeliebtEtikett stadt={beliebtIn(m.id)!} />}
           <h1 className="detail-titel">{m.titel}</h1>
           <p className="meta etikett">
-            {stilName(m.stil)} · {m.format} · Beispielmotiv
+            {stilName(m.stil)} · {m.format} · {m.haendler ? `Testdaten von ${m.haendler}` : 'Beispielmotiv'}
           </p>
           {(() => {
             const a = abPreis(m.id);
@@ -110,9 +110,11 @@ const MotivDetail = forwardRef<HTMLImageElement, Props>(function MotivDetail(
           <div className="aktionen">
             <a
               className="haendler"
-              href="#demo-haendler"
-              rel="sponsored noopener"
+              href={m.produktUrl ?? '#demo-haendler'}
+              target={m.produktUrl ? '_blank' : undefined}
+              rel="sponsored noopener noreferrer"
               onClick={(e) => {
+                if (m.produktUrl) return; // Test-Import: direkter Link ohne Affiliate-Code
                 e.preventDefault();
                 zeigeToast('Demo-Link: Hier geht es später zum Händler.', 3000);
               }}
@@ -131,7 +133,7 @@ const MotivDetail = forwardRef<HTMLImageElement, Props>(function MotivDetail(
               <Teilen />
             </button>
           </div>
-          <p className="anzeige">Anzeige · Demo-Link</p>
+          <p className="anzeige">{m.produktUrl ? "Test-Link ohne Affiliate-Code" : "Anzeige · Demo-Link"}</p>
           <TrustIcons motiv={m} />
           <BesuchSpruch motiv={m} />
           <button className="knopf-ar" onClick={() => setAr(true)}><AR size={22} /> An meiner Wand ansehen</button>

@@ -6,7 +6,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "npx serve out",
-    "prebuild": "node scripts/ar-glbs.mjs"
+    "prebuild": "node scripts/import-shop.mjs && node scripts/ar-glbs.mjs",
+    "predev": "node scripts/import-shop.mjs",
+    "import": "node scripts/import-shop.mjs"
   },
   "dependencies": {
     "@google/model-viewer": "^4.4.0",

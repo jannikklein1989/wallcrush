@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { Bricolage_Grotesque, IBM_Plex_Mono } from 'next/font/google';
 import { SITE_URL } from '@/lib/daten';
+import { IMPORT_INFO } from '@/lib/datenquelle';
 import './globals.css';
 
 // Hauptschrift (Text, Titel, Buttons) mit optischen Größen
@@ -36,8 +37,17 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="de" className={`${sans.variable} ${mono.variable}`} suppressHydrationWarning>
       <head>
+        {/* Test-Import: Händlerbilder ohne Referrer laden (manche CDNs sperren fremde Seiten) */}
+        {IMPORT_INFO && <meta name="referrer" content="no-referrer" />}
       </head>
-      <body>{children}</body>
+      <body>
+        {children}
+        {IMPORT_INFO && (
+          <div className="test-import-hinweis" role="note">
+            TEST · {IMPORT_INFO.anzahl} Poster von {IMPORT_INFO.haendler} · Bilder © Händler/Künstler · nicht live
+          </div>
+        )}
+      </body>
     </html>
   );
 }

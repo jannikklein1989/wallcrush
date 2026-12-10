@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import MotivDetail from '@/components/MotivDetail';
 import Toast from '@/components/Toast';
 import { MOTIVE, motivPerSlug, stilName } from '@/lib/daten';
+import { bildGross } from '@/lib/datenquelle';
 
 // Stabile Motiv-URL zum Teilen. Direktaufruf zeigt die Motivansicht als ganze Seite.
 export const dynamicParams = false;
@@ -13,7 +14,7 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const m = motivPerSlug((await params).slug);
   if (!m) return {};
-  const bild = `/motive/gross/${m.id}.webp`;
+  const bild = bildGross(m);
   return {
     title: m.titel,
     description: `${m.titel} · ${stilName(m.stil)}. ${m.alt}`,

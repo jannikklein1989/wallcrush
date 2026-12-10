@@ -57,3 +57,15 @@ Keine Suche, keine Filter, keine Preise, kein KI-Generator / Warteliste. AR („
 
 - Impressum und Datenschutz sind Platzhalter (gelb markiert).
 - Vercel Hobby ist nur für nicht-kommerzielle Nutzung. Vor dem Livegang mit Affiliate-Links: Vercel Pro oder Umzug (statischer Export in `out/`).
+
+## Test-Import von Händlerseiten (nur Preview, nicht live)
+
+Zweck: sehen, wie die Wand mit echten Postern aussieht, und die Feed-Anbindung vorbereiten.
+
+- Skript: `scripts/import-shop.mjs` liest eine oder mehrere Listen-/Kategorieseiten (JSON-LD → Next-Daten → HTML-Karten, fehlende Bilder/Preise von den Produktseiten), prüft robots.txt, max. 1 Abruf/Sekunde.
+- Ausgabe: `data/import/produkte.json` (gitignored) mit einheitlichen Feldern `id, titel, haendler, bildUrl, preis, waehrung, produktUrl, kategorie, w, h` – dieselben Felder, die ein Affiliate-Feed (Awin/CJ/Daisycon) liefert. Ein Feed ist später nur eine weitere Quelle, die diese Datei schreibt.
+- Schalter: `lib/datenquelle.ts`. Gibt es ≥ 5 importierte Produkte, zeigt die Wand sie; `NEXT_PUBLIC_DATENQUELLE=demo` erzwingt die Demo-Motive. Ohne `IMPORT_URLS` ist die Datei leer → Production zeigt immer die Demo.
+- Auf Vercel: Umgebungsvariable `IMPORT_URLS` (Komma-getrennt, optional `IMPORT_MAX`) nur für den Preview-Branch setzen. Der Import läuft im `prebuild`.
+- Lokal: `npm run import -- "https://…/kategorie/" --max 40`, danach `npx next dev` (nicht `npm run dev`, das leert die Datei ohne IMPORT_URLS).
+- Bilder werden nicht kopiert, sondern direkt vom Händler-CDN geladen. Händlerbilder sind urheberrechtlich geschützt: live nur über einen Partner-Feed mit Erlaubnis.
+- Grenzen: AR-Ansicht hat für importierte Motive keine vorab erzeugten Modelle; Quiz, „Beliebt“ und Drop verweisen weiter auf Demo-IDs.

@@ -12,8 +12,7 @@ import Link from 'next/link';
 import { Zurueck } from './Icons';
 import { aehnliche } from '@/lib/daten';
 
-const bildGross = (m: Motiv) => `/motive/gross/${m.id}.webp`;
-const bildKlein = (m: Motiv) => `/motive/klein/${m.id}.webp`;
+import { bildGross, bildKlein } from '@/lib/datenquelle';
 const FARBEN = RAHMEN.filter((r) => r.id !== 'ohne');
 const NAMEN = ['Motiv', 'Mit Rahmen', 'Im Raum'];
 

@@ -1,4 +1,4 @@
-import { MOTIVE } from './motive';
+import { AKTIVE_MOTIVE as MOTIVE } from './datenquelle';
 import type { Motiv, Stilwelt } from './typen';
 
 // Reihenfolge = Reihenfolge der Regionen auf der Wand, von links nach rechts.

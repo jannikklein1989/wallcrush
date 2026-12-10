@@ -7,6 +7,11 @@ export type Motiv = {
   alt: string;
   w: number;
   h: number;
+  // Nur bei importierten Produkten (Test-Import / später Partner-Feed):
+  bildUrl?: string;
+  haendler?: string;
+  produktUrl?: string;
+  preis?: number | null;
 };
 
 export type Stilwelt = { slug: string; name: string };
