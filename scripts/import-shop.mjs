@@ -221,7 +221,7 @@ const fertig = [];
 function gross(url) {
   try {
     const u = new URL(url);
-    if (/cdn\.shopify\.com$|\/cdn\/shop\//.test(u.host + u.pathname)) { u.searchParams.delete('height'); u.searchParams.delete('crop'); u.searchParams.set('width', '900'); }
+    if (u.host === 'cdn.shopify.com' || u.pathname.includes('/cdn/shop/')) { u.searchParams.delete('height'); u.searchParams.delete('crop'); u.searchParams.set('width', '900'); }
     return u.href;
   } catch { return url; }
 }
