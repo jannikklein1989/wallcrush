@@ -56,6 +56,11 @@ function schattenTextur() {
   return new T.CanvasTexture(c);
 }
 
+/** Lage eines Raums abfragen. Chrome wirft bei gelöschten Ankern oder Fingern, die schon weg sind: dann gilt „keine Lage“. */
+function lageVon(frame: XRFrame, raum: XRSpace, basis: XRSpace) {
+  try { return frame.getPose(raum, basis) ?? null; } catch { return null; }
+}
+
 /** Geklonte Materialien der Vorschau freigeben (Geometrie und Texturen gehören dem Modell). */
 function raeumeMaterial(o: T.Object3D) {
   o.traverse((k) => { const m = (k as T.Mesh).material as T.Material | undefined; if ((k as T.Mesh).isMesh && m) m.dispose(); });
@@ -110,7 +115,7 @@ export class ArSitzung {
 
   // Lage des hängenden Bildes (Referenzraum): Mitte auf der Wand und waagerechte Normale
   private bild: Probe | null = null;
-  private v = { anker: null as Anker | null, neu: null as Anker | null, relPos: new T.Vector3(), relN: new T.Vector3(0, 0, 1), gen: 0, geht: true, ohnePoseSeit: 0, ursprung: new T.Vector3() };
+  private v = { anker: null as Anker | null, neu: null as Anker | null, relPos: new T.Vector3(), relN: new T.Vector3(0, 0, 1), gen: 0, geht: true, ohnePoseSeit: 0, neuSeit: 0, neuVersuche: 0, ursprung: new T.Vector3() };
   private ankerM = new T.Matrix4();
   private hilfsM = new T.Matrix4();
   private ankerOk = false;
@@ -225,6 +230,7 @@ export class ArSitzung {
       new T.PlaneGeometry(1, 1),
       new T.MeshBasicMaterial({ map: schattenTextur(), transparent: true, opacity: 0.32, depthWrite: false, color: 0x000000 }),
     );
+    this.schatten.visible = false; // erst zeigen, wenn das Bild geladen ist
     anker.add(this.schatten);
     griffUmriss.visible = false;
     anker.add(griffUmriss);
@@ -290,6 +296,7 @@ export class ArSitzung {
     this.anker.add(g);
     const gr = new T.Box3().setFromObject(g).getSize(new T.Vector3());
     this.groesse = { w: gr.x, h: gr.y };
+    this.schatten.visible = true;
     this.schatten.scale.set(gr.x * 1.25, gr.y * 1.25, 1);
     this.schatten.position.set(0.006, -0.014, 0.0008);
     umrissLeisten(this.zielUmriss, gr.x, gr.y, 0.006, 0xffffff, 0.95, gr.z + 0.002);
@@ -421,7 +428,7 @@ export class ArSitzung {
     if (dom.length > 1 || this.xrQuellen.size > 1) return null;
     if (this.xrQuellen.size === 1 && this.raum) {
       const [q] = this.xrQuellen;
-      const pose = frame.getPose(q.targetRaySpace, this.raum);
+      const pose = lageVon(frame, q.targetRaySpace, this.raum);
       if (pose) { this.eingabeArt = 'XR-Finger'; return strahlAusPose(pose.transform.matrix); }
     }
     if (dom.length === 1 && view) {
@@ -442,6 +449,7 @@ export class ArSitzung {
     try { v.anker?.delete(); } catch { /* schon weg */ }
     try { v.neu?.delete(); } catch { /* schon weg */ }
     v.anker = v.neu = null;
+    v.neuSeit = 0;
     v.ohnePoseSeit = 0;
     this.ankerOk = false;
   }
@@ -482,7 +490,7 @@ export class ArSitzung {
     const b = this.bild!;
     this.ankerOk = false;
     if (v.anker) {
-      const pose = frame.getPose(v.anker.anchorSpace, raum);
+      const pose = lageVon(frame, v.anker.anchorSpace, raum);
       if (pose) {
         this.ankerM.fromArray(pose.transform.matrix);
         b.p.copy(v.relPos).applyMatrix4(this.ankerM);
@@ -501,7 +509,7 @@ export class ArSitzung {
       }
     }
     if (v.neu) {
-      const pose = frame.getPose(v.neu.anchorSpace, raum);
+      const pose = lageVon(frame, v.neu.anchorSpace, raum);
       if (pose) {
         const m = new T.Matrix4().fromArray(pose.transform.matrix);
         const inv = m.clone().invert();
@@ -510,10 +518,22 @@ export class ArSitzung {
         try { v.anker?.delete(); } catch { /* egal */ }
         v.anker = v.neu;
         v.neu = null;
+        v.neuSeit = 0;
+        v.neuVersuche = 0;
         v.ohnePoseSeit = 0;
         v.ursprung.setFromMatrixPosition(m);
         this.ankerM.copy(m);
         this.ankerOk = true;
+      } else if (trackingGut) {
+        // Ein frischer Anker, der nie eine Lage liefert: nach 3 s verwerfen und (höchstens dreimal) neu anfordern
+        if (!v.neuSeit) v.neuSeit = zeit;
+        else if (zeit - v.neuSeit > 3000) {
+          try { v.neu.delete(); } catch { /* egal */ }
+          v.neu = null;
+          v.neuSeit = 0;
+          if (++v.neuVersuche <= 3) this.wunsch.neuVerankern = true;
+          else this.cb.log('AR: Anker liefert keine Lage, Bild bleibt in Raumkoordinaten');
+        }
       }
     }
   }
@@ -564,8 +584,9 @@ export class ArSitzung {
     let boden: T.Vector3 | null = null;
     let bodenAbstand = Infinity;
     if (gut && blick && this.hitQuelle) {
-      const erster = frame.getHitTestResults(this.hitQuelle)[0];
-      const pose = erster?.getPose(raum);
+      let erster: XRHitTestResult | undefined;
+      let pose: XRPose | undefined;
+      try { erster = frame.getHitTestResults(this.hitQuelle)[0]; pose = erster?.getPose(raum); } catch { /* Quelle gerade nicht bereit */ }
       if (pose) {
         const m = new T.Matrix4().fromArray(pose.transform.matrix);
         const p = new T.Vector3().setFromMatrixPosition(m);
