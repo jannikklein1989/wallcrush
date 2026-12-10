@@ -132,7 +132,9 @@ function ausHtml(html, basis) {
   const karten = new Map();
   for (const m of html.matchAll(/<a\b[^>]*href=["']([^"'#]+)["'][^>]*>([\s\S]*?)<\/a>/gi)) {
     const url = abs(m[1], basis);
-    if (!url || new URL(url).host !== host || !/\/(p|product|produkt|products|artikel|poster|displate)\/[^?]*[a-z0-9-]{4,}/i.test(new URL(url).pathname)) continue;
+    const pfad = url ? new URL(url).pathname : '';
+    const istProduktLink = /\/(p|product|produkt|products|artikel|poster|displate)\/[^?]*[a-z0-9-]{4,}/i.test(pfad) || /-[a-z0-9]*\d{4,}[a-z0-9]*\.html$/i.test(pfad);
+    if (!url || new URL(url).host !== host || !istProduktLink) continue;
     if (url.replace(/\/$/, '') === basis.replace(/\/$/, '')) continue;
     const inhalt = m[2];
     const img = inhalt.match(/<img\b[^>]*>/i)?.[0] || '';
@@ -187,8 +189,16 @@ for (const url of urls) {
   } catch (e) { bericht.push(`${url}: Fehler – ${e.message}`); }
 }
 
-// Abwechselnd aus allen Listen nehmen, damit jede Kategorie vertreten ist
-for (let i = 0; proUrl.some((l) => i < l.length); i++) for (const l of proUrl) if (l[i]) produkte.push(l[i]);
+// Abwechselnd mischen: erst die Listen je Händler, dann die Händler untereinander (jeder Händler gleich stark)
+const mische = (listen) => { const out = []; for (let i = 0; listen.some((l) => i < l.length); i++) for (const l of listen) if (l[i]) out.push(l[i]); return out; };
+const proHost = new Map();
+proUrl.forEach((l) => { if (!l.length) return; const h = new URL(l[0].produktUrl).host; proHost.set(h, [...(proHost.get(h) || []), l]); });
+const AUSSCHLUSS = new RegExp(process.env.IMPORT_AUSSCHLUSS || 'spiegel|mirror|regal|shelf|bilderrahmen|deko-objekt|skulptur|sculpture|vase|kerze|uhr\\b|clock|haken|garderobe', 'i');
+const jeHost = [...proHost.values()].map((listen) => {
+  const gesehenH = new Set();
+  return mische(listen).filter((p) => !AUSSCHLUSS.test(`${p.titel} ${p.produktUrl}`) && !gesehenH.has(p.produktUrl) && gesehenH.add(p.produktUrl));
+});
+produkte = mische(jeHost);
 // Doppelte raus, auf MAX begrenzen
 const gesehen = new Set();
 produkte = produkte.filter((p) => p.produktUrl && !gesehen.has(p.produktUrl) && gesehen.add(p.produktUrl)).slice(0, MAX);

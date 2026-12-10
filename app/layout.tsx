@@ -44,7 +44,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         {children}
         {IMPORT_INFO && (
           <div className="test-import-hinweis" role="note">
-            TEST · {IMPORT_INFO.anzahl} Poster von {IMPORT_INFO.haendler} · Bilder © Händler/Künstler · nicht live
+            TEST · {IMPORT_INFO.haendler} · Bilder © Händler/Künstler · nicht live
           </div>
         )}
       </body>

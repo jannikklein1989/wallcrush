@@ -55,12 +55,21 @@ function zuMotiv(p: Produkt, i: number, zaehler: Record<string, number>): Motiv 
 }
 
 const zaehler: Record<string, number> = {};
-const IMPORTIERT: Motiv[] = (datei.produkte ?? []).map((p, i) => zuMotiv(p, i, zaehler));
+// Händler-Schalter: NEXT_PUBLIC_IMPORT_HAENDLER="westwing" oder "displate,westwing" (leer = alle)
+const NUR = (process.env.NEXT_PUBLIC_IMPORT_HAENDLER || '').toLowerCase().split(',').map((s) => s.trim()).filter(Boolean);
+const IMPORTIERT: Motiv[] = (datei.produkte ?? [])
+  .filter((p) => !NUR.length || NUR.some((n) => p.haendler.toLowerCase().includes(n)))
+  .map((p, i) => zuMotiv(p, i, zaehler));
 
 export const DATENQUELLE: 'demo' | 'import' =
   process.env.NEXT_PUBLIC_DATENQUELLE !== 'demo' && IMPORTIERT.length >= 5 ? 'import' : 'demo';
 export const IMPORT_INFO = DATENQUELLE === 'import'
-  ? { haendler: [...new Set(IMPORTIERT.map((m) => m.haendler))].join(', '), anzahl: IMPORTIERT.length, stand: datei.stand }
+  ? {
+      haendler: Object.entries(IMPORTIERT.reduce<Record<string, number>>((a, m) => ({ ...a, [m.haendler!]: (a[m.haendler!] ?? 0) + 1 }), {}))
+        .map(([h, n]) => `${n} ${h}`).join(' + '),
+      anzahl: IMPORTIERT.length,
+      stand: datei.stand,
+    }
   : null;
 
 export const AKTIVE_MOTIVE: Motiv[] = DATENQUELLE === 'import' ? IMPORTIERT : DEMO;

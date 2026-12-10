@@ -69,3 +69,4 @@ Zweck: sehen, wie die Wand mit echten Postern aussieht, und die Feed-Anbindung v
 - Lokal: `npm run import -- "https://…/kategorie/" --max 40`, danach `npx next dev` (nicht `npm run dev`, das leert die Datei ohne IMPORT_URLS).
 - Bilder werden nicht kopiert, sondern direkt vom Händler-CDN geladen. Händlerbilder sind urheberrechtlich geschützt: live nur über einen Partner-Feed mit Erlaubnis.
 - Grenzen: AR-Ansicht hat für importierte Motive keine vorab erzeugten Modelle; Quiz, „Beliebt“ und Drop verweisen weiter auf Demo-IDs.
+- Mehrere Händler: URLs verschiedener Shops in `IMPORT_URLS` mischen; jeder Händler bekommt gleich viele Plätze. `IMPORT_AUSSCHLUSS` (Regex) filtert Nicht-Bilder (Standard: Spiegel, Regale, Rahmen, Deko-Objekte …). Händler-Schalter: `NEXT_PUBLIC_IMPORT_HAENDLER=westwing` bzw. `displate` (leer = beide).
