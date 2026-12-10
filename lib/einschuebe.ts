@@ -3,8 +3,8 @@
  * ERSTER VORSCHLAG (10.12.2026). Frei editierbar: Texte ändern, Einträge löschen oder ergänzen.
  *
  * Arten:
- *  - 'text'      Text direkt auf der Wand. Zeilen mit `ziel` sind Wegweiser: antippen = Wand gleitet zur Stilwelt.
- *  - 'riss'      Ein Riss im Putz, mit kleiner Beschriftung.
+ *  - 'text'      Ruhige Tafel mit Rahmen. Zeilen mit `ziel` sind Wegweiser: antippen = Wand gleitet zur Stilwelt.
+ *  - 'riss'      Ein Riss im Putz, mit Saalschild wie im Museum.
  *  - 'rueckwand' Ein Loch, durch das man die Ziegel dahinter sieht.
  *  - 'abdruck'   Heller Abdruck mit Nagel: hier hing mal ein Poster.
  *
@@ -36,8 +36,9 @@ export type Einschub = {
   y: number;
   breite: 1 | 2;
   hoehe: number;
-  titel?: string; // große Zeile
-  zeilen?: Zeile[]; // kleine Zeilen (bei 'text') bzw. Beschriftung (bei den anderen Arten: erste Zeile)
+  etikett?: string; // kleine Überschrift auf der Tafel (bei 'text'); ohne Angabe „Wegweiser“, wenn eine Zeile ein Ziel hat
+  titel?: string; // große Zeile (bei 'text') bzw. fetter Titel auf dem Saalschild (bei den anderen Arten)
+  zeilen?: Zeile[]; // kleine Zeilen (bei 'text') bzw. Zeile unter dem Titel auf dem Saalschild (bei den anderen Arten: erste Zeile)
 };
 
 export const EINSCHUEBE: Einschub[] = [
@@ -45,10 +46,11 @@ export const EINSCHUEBE: Einschub[] = [
     // Gleich am Start sichtbar: die Wand erklärt sich selbst
     id: 'start',
     art: 'text',
-    spalte: 11,
+    spalte: 10,
     y: 11,
     breite: 2,
-    hoehe: 1.7,
+    hoehe: 2,
+    etikett: 'Hier geht’s lang',
     titel: 'Du stehst mittendrin.',
     zeilen: [{ ziel: 'signaltypografie' }, { ziel: 'raster-und-rhythmus' }, { ziel: 'schnitt-und-korn' }, { ziel: 'pigment-und-papier' }],
   },
@@ -58,7 +60,7 @@ export const EINSCHUEBE: Einschub[] = [
     spalte: 3,
     y: 6.4,
     breite: 2,
-    hoehe: 1,
+    hoehe: 1.35,
     titel: 'Zu laut hier?',
     zeilen: [{ text: 'Geh nach {richtung}, da wird’s körnig.', ziel: 'schnitt-und-korn' }],
   },
@@ -68,7 +70,7 @@ export const EINSCHUEBE: Einschub[] = [
     spalte: 21,
     y: 3.8,
     breite: 2,
-    hoehe: 1,
+    hoehe: 1.35,
     titel: 'Alles im Raster.',
     zeilen: [{ text: 'Geh nach {richtung}, da läuft die Farbe.', ziel: 'pigment-und-papier' }],
   },
@@ -78,7 +80,7 @@ export const EINSCHUEBE: Einschub[] = [
     spalte: 6,
     y: 17.4,
     breite: 2,
-    hoehe: 1,
+    hoehe: 1.35,
     titel: 'Durst?',
     zeilen: [{ text: 'Geh nach {richtung}. Da gibt’s Drinks und Unsinn.', ziel: 'aperitif-und-absurdes' }],
   },
@@ -88,8 +90,9 @@ export const EINSCHUEBE: Einschub[] = [
     spalte: 15,
     y: 13,
     breite: 2,
-    hoehe: 0.9,
-    zeilen: [{ text: 'War schon so.' }],
+    hoehe: 1.1,
+    titel: 'Ohne Titel (Riss)',
+    zeilen: [{ text: 'Putz auf Wand. War schon so.' }],
   },
   {
     id: 'loch',
@@ -97,8 +100,9 @@ export const EINSCHUEBE: Einschub[] = [
     spalte: 20,
     y: 16.8,
     breite: 2,
-    hoehe: 1.4,
-    zeilen: [{ text: 'Dahinter ist nur Wand. Wir haben nachgesehen.' }],
+    hoehe: 1.6,
+    titel: 'Blick dahinter',
+    zeilen: [{ text: 'Nur Ziegel. Wir haben nachgesehen.' }],
   },
   {
     id: 'abdruck',
@@ -107,6 +111,7 @@ export const EINSCHUEBE: Einschub[] = [
     y: 2.6,
     breite: 1,
     hoehe: 1.5,
-    zeilen: [{ text: 'Hier hing mal was. Jemand hatte einen Crush.' }],
+    titel: 'Hier hing mal was',
+    zeilen: [{ text: 'Jemand hatte einen Crush.' }],
   },
 ];

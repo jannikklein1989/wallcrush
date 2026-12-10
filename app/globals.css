@@ -547,26 +547,60 @@ model-viewer::part(default-progress-bar) { display: none; }
 .ar-hinweis p { margin: 0; line-height: 1.5; }
 .xr-peilpunkt { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); pointer-events: none; font: 600 26px/1 var(--sans); color: white; text-shadow: 0 0 3px #111, 0 0 6px #111; }
 
-/* Einschübe in der Wand (erster Vorschlag, 10.12.): Text, Riss, Rückwand, Abdruck – siehe lib/einschuebe.ts */
+/* Einschübe in der Wand (erster Vorschlag, Runde 2 vom 10.12.): ruhige Tafeln, Riss, Loch, Abdruck – siehe lib/einschuebe.ts */
 .einschub { position: absolute; z-index: 1; transition: opacity 200ms ease; }
 .einschub.gedimmt { opacity: 0.28; }
-.einschub-text { display: flex; flex-direction: column; justify-content: center; gap: calc(var(--u) * 0.04); padding: 0 calc(var(--u) * 0.04); cursor: inherit; }
-.einschub-titel { margin: 0; font-family: var(--sans); font-weight: 800; font-size: calc(var(--u) * 0.15); line-height: 1.08; letter-spacing: -0.02em; color: var(--tinte); font-variation-settings: 'opsz' 96; text-wrap: balance; }
-.einschub-text ul { list-style: none; margin: 0; padding: 0; }
-.einschub-zeile, .einschub-weg { font-family: var(--mono); font-size: max(11px, calc(var(--u) * 0.085)); line-height: 1.35; color: var(--tinte-2); letter-spacing: 0.01em; }
-.einschub-weg { display: flex; gap: 0.5em; align-items: baseline; width: 100%; min-height: max(28px, calc(var(--u) * 0.22)); padding: calc(var(--u) * 0.02) 0; border: 0; background: none; text-align: left; cursor: pointer; color: var(--tinte); }
-.einschub-weg .pfeil { flex: none; font-family: var(--sans); font-weight: 700; color: var(--marke); }
-.einschub-weg span:last-child { text-decoration: underline; text-decoration-color: var(--linie-stark); text-underline-offset: 3px; text-decoration-thickness: 1px; }
-@media (hover: hover) { .einschub-weg:hover span:last-child { text-decoration-color: var(--marke); } }
+
+/* Tafel: Ruhepunkt zwischen den Postern. Weißes Papier, feiner Innenrahmen, viel Luft */
+.tafel { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; gap: calc(var(--u) * 0.06);
+  padding: calc(var(--u) * 0.13) calc(var(--u) * 0.14); background: var(--papier-weiss); border-radius: 3px; box-shadow: var(--schatten-karte); }
+.tafel::before { content: ''; position: absolute; inset: calc(var(--u) * 0.045); border: 1px solid rgba(22, 21, 20, 0.22); border-radius: 1px; pointer-events: none; }
+.tafel-etikett { font: 500 max(9px, calc(var(--u) * 0.068))/1.2 var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--marke); }
+.einschub-titel { margin: 0; font-family: var(--sans); font-weight: 800; font-size: calc(var(--u) * 0.16); line-height: 1.05; letter-spacing: -0.02em; color: var(--tinte); font-variation-settings: 'opsz' 96; text-wrap: balance; }
+.tafel ul { list-style: none; margin: calc(var(--u) * 0.02) 0 0; padding: 0; }
+.tafel li + li .einschub-weg { border-top: 1px solid rgba(22, 21, 20, 0.12); }
+.einschub-zeile, .einschub-weg { font-family: var(--mono); font-size: max(10.5px, calc(var(--u) * 0.08)); line-height: 1.3; color: var(--tinte-2); letter-spacing: 0.01em; }
+.einschub-weg { position: relative; z-index: 1; display: flex; justify-content: space-between; align-items: center; gap: 0.6em; width: 100%; min-height: max(28px, calc(var(--u) * 0.24));
+  padding: calc(var(--u) * 0.02) 0; border: 0; background: none; text-align: left; cursor: pointer; color: var(--tinte); }
+.einschub-weg .pfeil { flex: none; display: grid; place-items: center; width: max(20px, calc(var(--u) * 0.16)); height: max(20px, calc(var(--u) * 0.16)); border-radius: 99px;
+  background: var(--tinte); color: var(--papier-weiss); font-family: var(--sans); font-weight: 700; font-size: 0.95em; line-height: 1; transition: background 150ms ease; }
+@media (hover: hover) { .einschub-weg:hover .pfeil { background: var(--marke); } }
 .einschub-weg:focus-visible { outline-offset: 2px; border-radius: 4px; }
-.einschub-notiz { position: absolute; left: 0; right: 0; bottom: 0; font-family: var(--mono); font-size: max(10px, calc(var(--u) * 0.075)); line-height: 1.3; color: var(--tinte-2); text-align: center; pointer-events: none; }
+
+/* Saalschild wie im Museum (Riss, Loch, Abdruck) */
+.saalschild { position: absolute; right: 0; bottom: 0; display: flex; flex-direction: column; gap: 1px; max-width: 78%; padding: calc(var(--u) * 0.04) calc(var(--u) * 0.06);
+  background: var(--papier-weiss); border-radius: 2px; box-shadow: 0 1px 2px rgba(0,0,0,.14), 0 4px 8px -4px rgba(0,0,0,.2); pointer-events: none; text-align: left; }
+.saalschild b { font-family: var(--sans); font-weight: 700; font-size: max(10px, calc(var(--u) * 0.085)); line-height: 1.15; color: var(--tinte); }
+.saalschild span { font-family: var(--mono); font-size: max(9px, calc(var(--u) * 0.065)); line-height: 1.3; color: var(--tinte-2); }
+
 .einschub svg { position: absolute; left: 0; top: 0; width: 100%; pointer-events: none; overflow: visible; }
-.einschub-riss svg { height: 80%; }
+.einschub-riss svg { height: 62%; }
 .riss-linie { fill: none; stroke: rgba(30, 25, 20, 0.85); stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 .riss-licht { fill: none; stroke: rgba(255, 255, 255, 0.75); stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
-.einschub-riss .einschub-notiz { text-align: right; bottom: 2%; }
-.einschub-rueckwand svg { height: 74%; filter: drop-shadow(0 1px 0 rgba(255,255,255,.6)); }
+.einschub-rueckwand svg { height: 66%; filter: drop-shadow(0 1px 0 rgba(255,255,255,.6)); }
 .loch-schatten { filter: blur(3px); }
 .einschub-abdruck { border-radius: 2px; background: rgba(255, 255, 255, 0.42); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.5), inset 0 0 calc(var(--u) * 0.08) rgba(120, 100, 80, 0.12); }
 .einschub-abdruck .nagel { position: absolute; left: 50%; top: 9%; width: 7px; height: 7px; margin-left: -3.5px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #bdb6ab, #4a453f 70%); box-shadow: 1px 2px 2px rgba(0, 0, 0, 0.35); }
-.einschub-abdruck .einschub-notiz { top: 50%; bottom: auto; transform: translateY(-50%); padding: 0 10%; }
+.einschub-abdruck .saalschild { right: auto; left: 50%; bottom: auto; top: 50%; transform: translate(-50%, -50%); max-width: 84%; width: max-content; }
+
+/* Sticker „Gerade beliebt in …“ (Runde 2, 10.12.): schräg über dem Bild, ersetzt das Nagel-Etikett */
+.sticker { position: relative; display: inline-block; margin: 8px 0 14px; pointer-events: none; transform: rotate(var(--neigung, -7deg)); animation: wc-sticker 520ms cubic-bezier(.3,1.6,.5,1) both; }
+.sticker-inhalt { display: flex; flex-direction: column; align-items: flex-start; padding: 7px 12px 7px; background: var(--marke); color: #fff; border: 3px solid #fff; border-radius: 8px;
+  box-shadow: 0 1px 1px rgba(0,0,0,.18), 0 6px 12px -4px rgba(60,10,30,.45); white-space: nowrap; }
+.sticker-oben { font: 600 10px/12px var(--mono); letter-spacing: .08em; text-transform: uppercase; opacity: .92; }
+.sticker strong { font-family: var(--sans); font-weight: 800; font-size: 20px; line-height: 22px; letter-spacing: -.01em; font-variation-settings: 'opsz' 96; }
+.sticker em { position: absolute; right: -8px; bottom: -9px; padding: 1px 5px; font: 700 8px/12px var(--mono); font-style: normal; letter-spacing: .08em; text-transform: uppercase;
+  background: #ffe14d; color: #1d1c1b; border-radius: 3px; transform: rotate(8deg); box-shadow: 0 1px 2px rgba(0,0,0,.25); }
+.sticker.klein { position: absolute; left: 6%; top: 7%; margin: 0; z-index: 2; }
+.sticker.klein .sticker-inhalt { padding: 4px 7px; border-width: 2px; border-radius: 6px; }
+.sticker.klein .sticker-oben { font-size: 7px; line-height: 9px; letter-spacing: .06em; }
+.sticker.klein strong { font-size: 13px; line-height: 15px; }
+.sticker.klein em { font-size: 7px; line-height: 10px; right: -6px; bottom: -7px; padding: 0 4px; }
+@media (min-width: 640px) {
+  .sticker.klein .sticker-inhalt { padding: 6px 10px; border-width: 3px; border-radius: 8px; }
+  .sticker.klein .sticker-oben { font-size: 9px; line-height: 11px; }
+  .sticker.klein strong { font-size: 19px; line-height: 21px; }
+  .sticker.klein em { font-size: 8px; line-height: 12px; }
+}
+@keyframes wc-sticker { from { transform: rotate(calc(var(--neigung, -7deg) - 14deg)) scale(.4); opacity: 0; } to { transform: rotate(var(--neigung, -7deg)) scale(1); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .sticker { animation: none; } }

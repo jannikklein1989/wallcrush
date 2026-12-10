@@ -69,27 +69,39 @@ export default function EinschubFeld({ einschub: e, gedimmt, onZiel, onFokus }: 
   };
   const klasse = `einschub einschub-${e.art}${gedimmt ? ' gedimmt' : ''}`;
   const beschriftung = e.zeilen[0]?.text;
+  const etikett = e.etikett ?? (e.zeilen.some((z) => z.ziel) ? 'Wegweiser' : undefined);
+  // Saalschild wie im Museum: fetter Titel, darunter eine Zeile
+  const schild = (e.titel || beschriftung) && (
+    <span className="saalschild" aria-hidden="true">
+      {e.titel && <b>{e.titel}</b>}
+      {beschriftung && <span>{beschriftung}</span>}
+    </span>
+  );
+  const label = [e.titel, beschriftung].filter(Boolean).join('. ');
 
   if (e.art === 'text') {
     return (
       <div className={klasse} style={stil}>
-        {e.titel && <p className="einschub-titel">{e.titel}</p>}
-        {e.zeilen.length > 0 && (
-          <ul>
-            {e.zeilen.map((z, i) => (
-              <li key={i}>
-                {z.ziel ? (
-                  <button type="button" className="einschub-weg" onClick={() => onZiel(z.ziel!)} onFocus={onFokus}>
-                    <span className="pfeil" aria-hidden="true">{z.pfeil}</span>
-                    <span>{z.text}</span>
-                  </button>
-                ) : (
-                  <span className="einschub-zeile">{z.text}</span>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
+        <div className="tafel">
+          {etikett && <span className="tafel-etikett">{etikett}</span>}
+          {e.titel && <p className="einschub-titel">{e.titel}</p>}
+          {e.zeilen.length > 0 && (
+            <ul>
+              {e.zeilen.map((z, i) => (
+                <li key={i}>
+                  {z.ziel ? (
+                    <button type="button" className="einschub-weg" onClick={() => onZiel(z.ziel!)} onFocus={onFokus}>
+                      <span>{z.text}</span>
+                      <span className="pfeil" aria-hidden="true">{z.pfeil}</span>
+                    </button>
+                  ) : (
+                    <span className="einschub-zeile">{z.text}</span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       </div>
     );
   }
@@ -102,7 +114,7 @@ export default function EinschubFeld({ einschub: e, gedimmt, onZiel, onFokus }: 
     const vh = Math.round(h * 100);
     const pfade = rissPfade(vw, vh * 0.8, r);
     return (
-      <div className={klasse} style={stil} role="img" aria-label={beschriftung ? `Riss in der Wand: ${beschriftung}` : 'Riss in der Wand'}>
+      <div className={klasse} style={stil} role="img" aria-label={`Riss in der Wand${label ? `: ${label}` : ''}`}>
         <svg viewBox={`0 0 ${vw} ${vh}`} preserveAspectRatio="none" aria-hidden="true">
           {pfade.map((d, i) => (
             <g key={i}>
@@ -111,7 +123,7 @@ export default function EinschubFeld({ einschub: e, gedimmt, onZiel, onFokus }: 
             </g>
           ))}
         </svg>
-        {beschriftung && <span className="einschub-notiz" aria-hidden="true">{beschriftung}</span>}
+        {schild}
       </div>
     );
   }
@@ -121,7 +133,7 @@ export default function EinschubFeld({ einschub: e, gedimmt, onZiel, onFokus }: 
     const d = lochPfad(vw, lochH, r);
     const id = `ziegel-${e.id}`;
     return (
-      <div className={klasse} style={stil} role="img" aria-label={beschriftung ? `Loch in der Wand: ${beschriftung}` : 'Loch in der Wand'}>
+      <div className={klasse} style={stil} role="img" aria-label={`Loch in der Wand${label ? `: ${label}` : ''}`}>
         <svg viewBox={`0 0 ${vw} ${lochH}`} preserveAspectRatio="none" aria-hidden="true">
           <defs>
             <pattern id={id} width="30" height="16" patternUnits="userSpaceOnUse">
@@ -139,16 +151,16 @@ export default function EinschubFeld({ einschub: e, gedimmt, onZiel, onFokus }: 
           </g>
           <path d={d} fill="none" stroke="#f6f3ee" strokeWidth="2.4" strokeLinejoin="round" />
         </svg>
-        {beschriftung && <span className="einschub-notiz" aria-hidden="true">{beschriftung}</span>}
+        {schild}
       </div>
     );
   }
 
   // Abdruck: hier hing mal ein Poster
   return (
-    <div className={klasse} style={stil} role="img" aria-label={beschriftung ? `Leerer Platz an der Wand: ${beschriftung}` : 'Leerer Platz an der Wand'}>
+    <div className={klasse} style={stil} role="img" aria-label={`Leerer Platz an der Wand${label ? `: ${label}` : ''}`}>
       <span className="nagel" aria-hidden="true" />
-      {beschriftung && <span className="einschub-notiz" aria-hidden="true">{beschriftung}</span>}
+      {schild}
     </div>
   );
 }

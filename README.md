@@ -41,7 +41,7 @@ AR ist nur in der 3D-Vorschau getestet, nicht auf einem echten iPhone/Android.
 
 ## Einschübe in der Wand (erster Vorschlag, 10.12.2026)
 
-Damit die Wand nicht nur aus Postern besteht: 7 Stellen ohne Poster. 4 Texte direkt auf der Wand (davon Wegweiser, die per Tippen sanft zur Stilwelt gleiten und sie kurz hervorheben), 1 Riss, 1 Loch mit Ziegeln dahinter, 1 Abdruck mit Nagel.
+Damit die Wand nicht nur aus Postern besteht: 7 Stellen ohne Poster. 4 ruhige Tafeln mit Rahmen (Wegweiser, die per Tippen sanft zur Stilwelt gleiten und sie kurz hervorheben), 1 Riss, 1 Loch mit Ziegeln, 1 Abdruck mit Nagel, jeweils mit Saalschild. „Gerade beliebt in …“ ist seit Runde 2 ein schräger pinker Sticker (`components/BeliebtEtikett.tsx`).
 
 | Was | Wo |
 | --- | --- |
