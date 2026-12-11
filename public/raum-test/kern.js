@@ -374,33 +374,44 @@ function bodenBild(name, K) {
   return (bodenLager[name] = perspektive(q, sw, sh, K, 0, K.Wm, K.Dm, 0, 0, K.W).toDataURL('image/jpeg', .86));
 }
 function liegend(b, K, xa, xb, zF, zN) { // Teppich: Draufsicht-Foto flach auf den Boden legen
-  const key = [xa, xb, zF, zN].map((v) => v.toFixed(3)).join(); b.lieg = b.lieg || {};
+  const key = K.id + [xa, xb, zF, zN].map((v) => v.toFixed(3)).join(); b.lieg = b.lieg || {};
   return b.lieg[key] || (b.lieg[key] = (async () => { const im = new Image(); im.src = b.url; await im.decode(); const l = Math.floor(K.X(xa, zN)), w = Math.ceil(K.X(xb, zN)) - l, c = perspektive(im, b.w, b.h, K, xa, xb, zF, zN, l, w);
     const blob = await new Promise((r) => c.toBlob(r, 'image/webp', .9)); return { url: blob ? URL.createObjectURL(blob) : c.toDataURL(), l, t: K.Y(0, zF), w: c.width, h: c.height }; })());
 }
 
+/* Foto-Hintergründe (von Jannik erzeugt, 1536×1024): je Bild in zwei Ebenen zerlegt.
+   Wand = Lichtkarte (Graustufen) über frei wählbarer Farbe/Wandart, Boden = Fotostreifen samt Sockelleiste.
+   So lässt sich jede Wand mit jedem Boden kombinieren. sockel/kante = Anteil der Bildhöhe (Oberkante Leiste / Bodenlinie). */
+const FOTO = { sockel: 769 / 1024, kante: 818 / 1024, auge: 1.21, boeden: [
+  { id: 'foto-fischgrat', datei: 'fischgrat', name: 'Fischgrät Eiche (Foto)', licht: .76, farbe: [165, 125, 83] },
+  { id: 'foto-dielen', datei: 'dielen', name: 'Dielen Eiche (Foto)', licht: .8, farbe: [167, 127, 84] },
+] };
+FOTO.boeden.forEach((b) => { BODEN[b.id] = b.farbe; BODEN_NAME[b.id] = b.name; });
+const VARIANTEN_FOTO = VARIANTEN.map((v, i) => { const b = FOTO.boeden[i % FOTO.boeden.length]; return Object.assign({}, v, { boden: b.id, foto: b, text: WAND_NAME[v.wand] + ', ' + MUSTER_NAME[v.muster] + ' · ' + b.name }); });
+
 function kameraE(r) {
-  const W = E.B, H = HM * U, ub = W / E.Wr, wandH = H * E.wandAnteil, Yh = wandH - E.auge * ub, sv = (H - Yh) / (E.auge * ub), Dm = E.D, d = Dm / (sv - 1);
+  const f = !!(r.variante && r.variante.foto), auge = f ? FOTO.auge : E.auge;
+  const W = E.B, H = HM * U, ub = W / E.Wr, wandH = H * (f ? FOTO.kante : E.wandAnteil), Yh = wandH - auge * ub, sv = (H - Yh) / (auge * ub), Dm = E.D, d = Dm / (sv - 1);
   const sN = (z) => (d + Dm) / (d + z); // 1 an der Rückwand, größer nach vorn
-  return { Wm: E.Wr, Dm, W, H, ub, wandH, hm: wandH / ub, k: ub / U, Z: (y) => (d + Dm) * E.auge * ub / (y - Yh) - d, s: (z) => ub * sN(z) / U, X: (x, z) => W / 2 + (x - E.Wr / 2) * ub * sN(z), Y: (y, z) => Yh - (y - E.auge) * ub * sN(z) };
+  return { id: f ? 'f' : 'z', sockelY: f ? H * FOTO.sockel : wandH, Wm: E.Wr, Dm, W, H, ub, wandH, hm: wandH / ub, k: ub / U, Z: (y) => (d + Dm) * auge * ub / (y - Yh) - d, s: (z) => ub * sN(z) / U, X: (x, z) => W / 2 + (x - E.Wr / 2) * ub * sN(z), Y: (y, z) => Yh - (y - auge) * ub * sN(z) };
 }
 
 /* Haus aus lauter gleichen Räumen: Raster mit dünnen Wänden. Jeder Raum zeigt ein anderes Fokus-Produkt. */
 function wuerfleEbenen(fokus, seed, opt = {}) {
   const rng = zufall(seed), S = stapel(fokus, rng), sp = opt.spalten || 4, wand = opt.wand || 0;
   const n = fokus === 'alle' ? 23 : P[fokus].length, et = Math.max(3, Math.min(6, Math.ceil((n + 1) / sp)));
-  const frei = misch(VARIANTEN, rng), video = opt.video === false ? -1 : Math.floor(rng() * et * sp);
+  const alle = opt.foto ? VARIANTEN_FOTO : VARIANTEN, frei = misch(alle, rng), video = opt.video === false ? -1 : Math.floor(rng() * et * sp);
   const etagen = []; let nr = 0, f = 0;
   for (let e = 0; e < et; e++) { const reihe = []; for (let s = 0; s < sp; s++, nr++) {
     const r = { Wm: E.B / U, etage: et - e, nr: s + 1, id: 'e' + nr };
-    if (nr === video) baueEbene(r, rng, null, S, frei); else { const kat = S.fokusKats[f++ % S.fokusKats.length]; baueEbene(r, rng, S.naechsterFokus(kat), S, frei); }
+    if (nr === video) baueEbene(r, rng, null, S, frei, alle); else { const kat = S.fokusKats[f++ % S.fokusKats.length]; baueEbene(r, rng, S.naechsterFokus(kat), S, frei, alle); }
     reihe.push(r); } etagen.push(reihe); }
-  return { fokus, seed, etagen, breite: sp * E.B / U + (sp - 1) * wand, ebenen: true, raumB: E.B };
+  return { fokus, seed, etagen, breite: sp * E.B / U + (sp - 1) * wand, ebenen: true, foto: !!opt.foto, raumB: E.B };
 }
 
-function baueEbene(r, rng, fokus, S, frei) {
+function baueEbene(r, rng, fokus, S, frei, alle) {
   r.Dm = E.D; r.teile = []; r.licht = 'tag';
-  const nimm = (passt) => { let i = frei.findIndex(passt); if (i < 0) { const alle = VARIANTEN.filter(passt); return alle.length ? wahl(alle, rng) : wahl(VARIANTEN, rng); } return frei.splice(i, 1)[0]; };
+  const nimm = (passt) => { let i = frei.findIndex(passt); if (i < 0) { const gut = alle.filter(passt); return gut.length ? wahl(gut, rng) : wahl(alle, rng); } return frei.splice(i, 1)[0]; };
   if (!fokus) { // Video-Zelle: derselbe Raum, statt Möbeln hängt das Video an der Wand
     const v = nimm((q) => lum(WAND[q.wand]) < 150); r.typ = 'video'; r.variante = v; r.familie = v.familie; r.wand = v.wand; r.boden = v.boden;
     r.imVideo = misch(['sofas', 'teppiche', 'bilder', 'stehleuchten'].filter((k) => P[k]), rng).slice(0, 3).map((k) => wahl(P[k], rng)); return r;
@@ -419,7 +430,8 @@ function baueEbene(r, rng, fokus, S, frei) {
 
 /* Ebene 0 = Wand, Ebene 1 = Boden. Reines CSS und kleine Texturen; später gegen Fotos (Platten) tauschbar. */
 function zeichneEbene(r) {
-  const K = kameraE(r), { W, H, ub, wandH } = K, v = r.variante, c = WAND[v.wand], hell = mix(c, [247, 243, 236], .8), m = (x) => x * ub;
+  const K = kameraE(r), { W, H, ub } = K, v = r.variante, f = v.foto, wandH = f ? K.sockelY : K.wandH; // bei Fotos endet die Wand an der Oberkante der Sockelleiste
+  const c = f ? WAND[v.wand].map((x) => Math.min(255, x / f.licht * .95)) : WAND[v.wand], hell = mix(c, [247, 243, 236], .8), m = (x) => x * ub;
   const buehne = el('div', 'buehne ebene', `width:${W}px;height:${H}px`); buehne._raum = r; buehne._K = K;
   const wand = el('div', 'e-wand', `height:${wandH}px;background:${rgb(c)}`), kind = (cls, css) => { const k = el('div', cls, css); wand.append(k); return k; };
   if (v.muster === 'putz') kind('e-putz', `inset:0;background-image:url(${textur('putz')})`);
@@ -435,9 +447,9 @@ function zeichneEbene(r) {
   }
   else if (v.muster === 'kassette') { const n = 3, rand = m(.22), bw = (W - rand * (n + 1)) / n; for (let i = 0; i < n; i++) { const x = rand + i * (bw + rand); kind('e-rahmen', `left:${x}px;top:${m(.2)}px;width:${bw}px;height:${wandH - m(1.32)}px`); kind('e-rahmen', `left:${x}px;top:${wandH - m(.98)}px;width:${bw}px;height:${m(.72)}px`); } }
   // Boden: Textur perspektivisch auf den Streifen unter der Wand
-  const boden = el('div', 'e-boden', `top:${wandH}px;height:${H - wandH}px;background-image:url(${bodenBild(v.boden, K)})`);
-  const sh = m(.09);
-  buehne.append(wand, el('div', 'e-licht', `height:${wandH}px`), boden, el('div', 'e-bodenlicht', `top:${wandH}px`), el('div', 'e-sockel', `top:${wandH - sh}px;height:${sh}px`));
+  const boden = el('div', 'e-boden', `top:${wandH}px;height:${H - wandH}px;background-image:url(${f ? 'raeume/boden-' + f.datei + '.webp' : bodenBild(v.boden, K)})`);
+  if (f) { kind('e-fotolicht', `inset:0;background-image:url(raeume/wandlicht-${f.datei}.webp)`); buehne.append(wand, boden); }
+  else { const sh = m(.09); buehne.append(wand, el('div', 'e-licht', `height:${wandH}px`), boden, el('div', 'e-bodenlicht', `top:${wandH}px`), el('div', 'e-sockel', `top:${wandH - sh}px;height:${sh}px`)); }
   const lage = el('div', 'lage'); buehne.append(lage); buehne._lage = lage;
   const glut = el('div', 'lage glut'); buehne.append(glut); buehne._glut = glut;
   buehne.append(el('div', 'korn', `background-image:url(${textur('korn')})`));
@@ -596,5 +608,5 @@ function setzePunkte(buehne, r) {
   (r.punkte || []).forEach((pt, i) => { const b = el('button', 'punkt', `left:${pt.x}px;top:${pt.y}px`); b.type = 'button'; b.dataset.i = i; b.setAttribute('aria-label', nameVon(pt.p) + ': ' + pt.p.titel); buehne._punkte.append(b); });
 }
 
-window.WC = { D, KAT, FOKUS, P, ALLE, LOOKS, nameVon, VORLAGE, FAMILIE, WAND, HM, U, E, EBENEN, VARIANTEN, zufall, wuerfle, wuerfleLooks, wuerfleEbenen, zeichneRaum, fuelleRaum, schneide, el, rgb };
+window.WC = { D, KAT, FOKUS, P, ALLE, LOOKS, nameVon, VORLAGE, FAMILIE, WAND, HM, U, E, EBENEN, VARIANTEN, VARIANTEN_FOTO, FOTO, zufall, wuerfle, wuerfleLooks, wuerfleEbenen, zeichneRaum, fuelleRaum, schneide, el, rgb };
 })();

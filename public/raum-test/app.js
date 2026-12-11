@@ -6,7 +6,7 @@ const $ = (s, r = document) => r.querySelector(s);
 const RH = 800, WANDST = 64, WAND_E = 22, AUSSEN = 104, DECKE = 104, DACH = 300, SOCKEL = 170;
 const url = new URLSearchParams(location.search);
 const merke = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { return null; } };
-const Z = { fokus: null, anordnung: url.get('a') || merke('wc-raum-anordnung') || 'haus', raumart: ['ebenen', 'fotos', 'mix', 'baukasten'].includes(url.get('r') || merke('wc-raum-art3')) ? (url.get('r') || merke('wc-raum-art3')) : 'ebenen', seed: Number(url.get('seed')) || (Date.now() % 2147483647), haus: null, flaeche: null, liste: [] };
+const Z = { fokus: null, anordnung: url.get('a') || merke('wc-raum-anordnung') || 'haus', raumart: ['ebenen', 'zeichnung', 'fotos', 'mix', 'baukasten'].includes(url.get('r') || merke('wc-raum-art3')) ? (url.get('r') || merke('wc-raum-art3')) : 'ebenen', seed: Number(url.get('seed')) || (Date.now() % 2147483647), haus: null, flaeche: null, liste: [] };
 const flaeche = $('#flaeche'), mini = $('#mini'), zoomknopf = $('#k-zoom'), ansicht = $('#ansicht');
 
 if (!D.zeilen.length) { $('#leer').hidden = false; $('#einstieg').hidden = true; return; }
@@ -29,7 +29,7 @@ function setzeFokus(kat, neuWuerfeln) {
   if (neuWuerfeln) Z.seed = (Z.seed * 16807 + 12345) % 2147483647;
   Z.fokus = kat; $('#einstieg').hidden = true; schliesse();
   document.querySelectorAll('.chip').forEach((c) => c.setAttribute('aria-pressed', c.dataset.k === kat));
-  Z.haus = Z.raumart === 'ebenen' ? wuerfleEbenen(kat, Z.seed, { wand: WAND_E / U }) : (Z.raumart !== 'baukasten' && wuerfleLooks(kat, Z.seed, { wand: WANDST / U, mix: Z.raumart === 'mix' })) || wuerfle(kat, Z.seed, { wand: WANDST / U });
+  Z.haus = Z.raumart === 'ebenen' || Z.raumart === 'zeichnung' ? wuerfleEbenen(kat, Z.seed, { wand: WAND_E / U, foto: Z.raumart === 'ebenen' }) : (Z.raumart !== 'baukasten' && wuerfleLooks(kat, Z.seed, { wand: WANDST / U, mix: Z.raumart === 'mix' })) || wuerfle(kat, Z.seed, { wand: WANDST / U });
   Z.liste = Z.haus.etagen.flat();
   zeige();
 }
@@ -45,7 +45,7 @@ const schildText = (r) => r.typ === 'video' ? `<b>${r.etage}.${r.nr}</b><span cl
 
 function zeige() {
   document.querySelectorAll('#anordnung button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.a === Z.anordnung));
-  document.querySelectorAll('#raumart button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.r === (Z.haus.ebenen ? 'ebenen' : Z.haus.fotos ? 'fotos' : '')));
+  document.querySelectorAll('#raumart button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.r === (Z.haus.ebenen ? (Z.haus.foto ? 'ebenen' : 'zeichnung') : Z.haus.fotos ? 'fotos' : '')));
   document.body.classList.toggle('wisch-an', Z.anordnung === 'wisch');
   flaeche.textContent = ''; flaeche.className = 'flaeche'; document.querySelector('.wisch')?.remove(); document.querySelector('.wisch-lage')?.remove();
   if (Z.flaeche) { Z.flaeche.aus(); Z.flaeche = null; }

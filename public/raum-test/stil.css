@@ -198,3 +198,4 @@ body.wisch-an .mini, body.wisch-an .zoomknopf { display:none; }
 .pruef img { position:absolute; inset:6px 6px 22px; width:calc(100% - 12px); height:calc(100% - 28px); object-fit:contain; }
 .pruef figcaption { position:absolute; left:6px; bottom:3px; font:12px var(--mono); color:#161514; }
 .e-boden { position:absolute; left:0; right:0; background-size:100% 100%; }
+.e-fotolicht { background-size:100% 100%; mix-blend-mode:multiply; }
