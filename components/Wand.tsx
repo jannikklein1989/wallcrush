@@ -12,7 +12,7 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { BELIEBT } from '@/lib/beliebt';
-import { baueKombi, karteNaheStart, punktFuerTeil, stoeberWand, type Karte, type Pt, type Wandbild } from '@/lib/motor/layout';
+import { ANKER_FUSS, baueKombi, karteNaheStart, punktFuerTeil, stoeberWand, type Karte, type Pt, type Wandbild } from '@/lib/motor/layout';
 import { sortiereNachPassung } from '@/lib/motor/passung';
 import type { Teil, WeltSlug } from '@/lib/motor/typen';
 import { INSTAGRAM_URL } from '@/lib/sozial';
@@ -20,7 +20,7 @@ import { MARKE, welt as holeWelt } from '@/lib/welten';
 import BeliebtEtikett from './BeliebtEtikett';
 import EinschubFeld from './Einschub';
 import { Herz, Instagram, Schliessen } from './Icons';
-import { reduzierteBewegung, useMerkliste } from './speicher';
+import { reduzierteBewegung, useMerkliste, zeigeToast } from './speicher';
 import WeltMenue from './WeltMenue';
 import { ERWEITERUNG } from './welten';
 
@@ -53,9 +53,16 @@ type Props = {
   bereich?: string;
 };
 
-export default function Wand({ welt: weltSlug, bereich }: Props) {
+/** Manche Welten müssen ihre Teile erst laden (Wohnen-Vorschau: auspacken mit dem Code aus dem Link). Ihr „Tor“ zeigt die Wand erst danach. */
+export default function Wand(props: Props) {
+  const Tor = ERWEITERUNG[props.welt]?.Tor;
+  return Tor ? <Tor><WandInnen {...props} /></Tor> : <WandInnen {...props} />;
+}
+
+function WandInnen({ welt: weltSlug, bereich }: Props) {
   const welt = holeWelt(weltSlug);
   const E = ERWEITERUNG[weltSlug];
+  const tippAnker = welt.funktionen.anker === 'tipp';
   const teilVon = useCallback((id: string) => welt.teile.find((t) => t.id === id), [welt]);
   const bereichName = useCallback((slug: string) => welt.bereiche.find((b) => b.slug === slug)?.name ?? slug, [welt]);
 
@@ -108,7 +115,7 @@ export default function Wand({ welt: weltSlug, bereich }: Props) {
   const [flug, setFlug] = useState<Flug | null>(null);
   const [blass, setBlass] = useState(false);
   const [sheet, setSheet] = useState(false);
-  const { ids: gemerkt } = useMerkliste(weltSlug);
+  const { ids: gemerkt, umschalten: merkeUm } = useMerkliste(weltSlug);
 
   // ---------- Ähnliches wandert heran (Vorschlag) ----------
   const [ersetzt, setErsetzt] = useState<Record<string, { teil: Teil; vx: number; vy: number; delay: number }>>({});
@@ -166,25 +173,39 @@ export default function Wand({ welt: weltSlug, bereich }: Props) {
   };
   const zuPx = (p: Pt): Pt => ({ x: window.innerWidth / 2 - p.x * u.current, y: window.innerHeight / 2 - p.y * u.current });
 
+  /** Kartenbreite in px. Gleiche Regel wie im CSS (.welt und .wand-viewport.kombi): Welten können sie vorgeben, auf dem Handy auch kleiner für die Kombi-Wand. */
+  const einheit = useCallback((kombiWand: boolean) => {
+    const e = welt.einheit;
+    if (window.matchMedia('(min-width: 640px)').matches) return e?.desktop ?? 160;
+    return (kombiWand ? e?.kombiHandy : undefined) ?? e?.handy ?? 104;
+  }, [welt]);
+
   /** Macht ein Teil zum Anker (Wand sortiert sich danach) oder löst den Anker wieder (null). */
   const waehleAnker = useCallback((t: Teil | null) => {
     stoppAnim();
+    u.current = einheit(!!t);
     setAnker(t ? { teil: t, sicht: { b: window.innerWidth / u.current, h: window.innerHeight / u.current } } : null);
     setPille((p) => (p === 'an' ? 'weg' : p));
+    if (t && welt.texte.ankerToast) {
+      // Beim ersten Anker kurz sagen, was gerade passiert ist (einmal pro Sitzung)
+      try {
+        if (!sessionStorage.getItem(`lc-anker-${welt.slug}`)) {
+          sessionStorage.setItem(`lc-anker-${welt.slug}`, '1');
+          zeigeToast(welt.texte.ankerToast, 3200);
+        }
+      } catch {}
+    }
     try {
       const { anker: _alt, ...rest } = history.state || {};
       history.replaceState(t ? { ...rest, anker: t.slug } : rest, '', t ? `${basis.current}?anker=${t.slug}` : basis.current);
     } catch {}
-  }, []);
+  }, [welt, einheit]);
 
   const pilleWeg = useCallback(() => setPille((p) => (p === 'an' ? 'weg' : p)), []);
 
   // ---------- Start ----------
   useLayoutEffect(() => {
-    const messe = () => {
-      const v = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--u'));
-      if (v) u.current = v;
-    };
+    const messe = () => { u.current = einheit(wb.current.art === 'kombi'); };
     messe();
     basis.current = location.pathname;
     const params = new URLSearchParams(location.search);
@@ -195,8 +216,11 @@ export default function Wand({ welt: weltSlug, bereich }: Props) {
     start.current = setze(zuPx(sw.startpunkt(bereich)));
     const gespeichert = history.state?.wand as Pt | undefined;
     const ziel = zuPx(zielPunkt);
-    if (teilParam) history.replaceState(history.state, '', basis.current);
+    if (teilParam) history.replaceState(history.state, '', ankerTeil ? `${basis.current}?anker=${ankerTeil.slug}` : basis.current);
+    // Welten ohne eigene Seite je Teil: „?teil=…“ öffnet die Einzelansicht direkt auf der Wand
+    const teilOffen = !welt.funktionen.teilSeite && teilParam ? welt.teile.find((t) => t.slug === teilParam) : undefined;
 
+    if (ankerTeil) u.current = einheit(true);
     if (ankerTeil) setAnker({ teil: ankerTeil, sicht: { b: window.innerWidth / u.current, h: window.innerHeight / u.current } }); // Lage setzt der Effekt weiter unten
     else if (gespeichert) setze(gespeichert);
     else if (!bereich && !teilParam && !reduzierteBewegung() && !sessionStorage.getItem('wc-angestupst')) {
@@ -207,11 +231,13 @@ export default function Wand({ welt: weltSlug, bereich }: Props) {
       requestAnimationFrame(() => gleite(ziel, 900));
     } else setze(ziel);
     setBereit(true);
+    if (teilOffen) requestAnimationFrame(() => oeffne(teilOffen, null));
 
-    // Hinweis-Pille: einmal pro Gerät
+    // Hinweis-Pille: einmal pro Gerät und Welt
+    const hinweisKey = welt.slug === 'wand' ? 'wc-hinweis' : `lc-hinweis-${welt.slug}`;
     try {
-      if (!localStorage.getItem('wc-hinweis')) {
-        localStorage.setItem('wc-hinweis', '1');
+      if (!teilOffen && !localStorage.getItem(hinweisKey)) {
+        localStorage.setItem(hinweisKey, '1');
         setPille('an');
       }
     } catch {}
@@ -400,10 +426,18 @@ export default function Wand({ welt: weltSlug, bereich }: Props) {
   const karteEl = (key: string | null) => (key ? (flaecheRef.current?.querySelector(`[data-key="${CSS.escape(key)}"]`) as HTMLElement | null) : null);
   const ankerNachSchliessen = useRef<Teil | null>(null);
 
+  /** Adresse der offenen Einzelansicht. Welten ohne eigene Seite je Teil bleiben auf der Wand und behalten den Anker. */
+  const teilAdresse = (m: Teil) => {
+    if (welt.funktionen.teilSeite) return welt.teilPfad(m);
+    const a = wb.current.anker;
+    return `${basis.current}?${a ? `anker=${a.slug}&` : ''}teil=${m.slug}`;
+  };
+  const bildVon = (el: HTMLElement) => (el.querySelector('img') ?? el).getBoundingClientRect(); // Anker hat unter dem Bild eine Zeile
+
   const oeffne = (m: Teil, key: string | null, viaHistory = false) => {
     stoppAnim();
     merkePosition();
-    if (!viaHistory) history.pushState({ ...(history.state || {}), teil: m.slug, wand: pos.current }, '', welt.teilPfad(m));
+    if (!viaHistory) history.pushState({ ...(history.state || {}), teil: m.slug, wand: pos.current }, '', teilAdresse(m));
     setChip(false);
     setPille('aus');
     offenKarte.current = key;
@@ -467,7 +501,7 @@ export default function Wand({ welt: weltSlug, bereich }: Props) {
       requestAnimationFrame(() => setOffen((o) => (o ? { ...o, phase: 'offen' } : o)));
       return;
     }
-    setFlug({ src: offen.teil.klein, von: kEl.getBoundingClientRect(), ziel: zielEl.getBoundingClientRect(), dauer: 420, laeuft: false });
+    setFlug({ src: offen.teil.klein, von: bildVon(kEl), ziel: zielEl.getBoundingClientRect(), dauer: 420, laeuft: false });
     requestAnimationFrame(() => requestAnimationFrame(() => {
       setFlug((f) => (f ? { ...f, laeuft: true } : f));
       setOffen((o) => (o ? { ...o, phase: 'offen' } : o));
@@ -482,7 +516,7 @@ export default function Wand({ welt: weltSlug, bereich }: Props) {
       const bEl = bildRef.current;
       if (kEl && bEl && !reduzierteBewegung()) {
         // Flieger startet am Detailbild und landet auf der Karte
-        setFlug({ src: o.teil.klein, von: bEl.getBoundingClientRect(), ziel: kEl.getBoundingClientRect(), dauer: 340, laeuft: false });
+        setFlug({ src: o.teil.klein, von: bEl.getBoundingClientRect(), ziel: bildVon(kEl), dauer: 340, laeuft: false });
         requestAnimationFrame(() => requestAnimationFrame(() => setFlug((f) => (f ? { ...f, laeuft: true } : f))));
       }
       setTimeout(() => {
@@ -538,7 +572,7 @@ export default function Wand({ welt: weltSlug, bereich }: Props) {
   const wechsle = (m: Teil) => {
     setBlass(true);
     setTimeout(() => {
-      history.replaceState({ ...(history.state || {}), teil: m.slug }, '', welt.teilPfad(m));
+      history.replaceState({ ...(history.state || {}), teil: m.slug }, '', teilAdresse(m));
       setOffen((o) => (o ? { teil: m, key: null, phase: 'offen' } : o));
       if (overlayRef.current) overlayRef.current.scrollTo({ top: 0 });
       setBlass(false);
@@ -587,6 +621,12 @@ export default function Wand({ welt: weltSlug, bereich }: Props) {
   };
   const zufall = () => {
     const KARTEN = wb.current.karten;
+    if (tippAnker) {
+      // „Tipp macht Anker“: Zufall wählt ein neues Teil, die Wand sortiert sich danach
+      const andere = welt.teile.filter((t) => t.id !== wb.current.anker?.id);
+      waehleAnker(andere[Math.floor(Math.random() * andere.length)]);
+      return;
+    }
     const k = KARTEN[Math.floor(Math.random() * KARTEN.length)];
     gleite(zuPx({ x: k.x + k.w / 2, y: k.y + k.h / 2 }), 700);
     setTimeout(() => oeffne(teilAufKarte(k), k.key), reduzierteBewegung() ? 50 : 760);
@@ -600,7 +640,7 @@ export default function Wand({ welt: weltSlug, bereich }: Props) {
     <>
       <div
         ref={viewRef}
-        className="wand-viewport"
+        className={`wand-viewport${kombi ? ' kombi' : ''}`}
         tabIndex={0}
         role="region"
         aria-label={welt.texte.wandLabel}
@@ -640,17 +680,19 @@ export default function Wand({ welt: weltSlug, bereich }: Props) {
             const k = e ? { ...k0, teil: e.teil, h: e.teil.h / e.teil.w } : k0;
             const versteckt = offen?.key === k.key && (offen.phase !== 'schliesst' || !!flug);
             const istAnker = k.rolle === 'anker';
+            const mitFuss = istAnker && tippAnker;
             return (
               <a
                 key={kombi ? k.key : k.key + k.teil.id}
                 data-key={k.key}
                 href={welt.teilPfad(k.teil)}
-                aria-label={`${k.teil.titel}, ${bereichName(k.teil.bereich)}${istAnker ? ', danach ist die Wand sortiert' : ''}${k.prozent ? `, passt ${k.prozent} Prozent` : ''}`}
-                className={`karte${gedimmt && k.teil.bereich !== gedimmt ? ' gedimmt' : ''}${versteckt ? ' versteckt' : ''}${e ? ' heran' : ''}${kombi ? ' einflug' : ''}${istAnker ? ' anker' : ''}`}
+                aria-label={`${k.teil.titel}, ${bereichName(k.teil.bereich)}${istAnker ? `, danach ist die Wand sortiert${tippAnker ? '. Öffnet die Einzelansicht' : ''}` : tippAnker ? '. Zeigt, was dazu passt' : ''}${k.prozent ? `, passt ${k.prozent} Prozent` : ''}`}
+                className={`karte${gedimmt && k.teil.bereich !== gedimmt ? ' gedimmt' : ''}${versteckt ? ' versteckt' : ''}${e ? ' heran' : ''}${kombi ? ' einflug' : ''}${istAnker ? ' anker' : ''}${mitFuss ? ' mit-fuss' : ''}`}
                 style={{
                   left: `calc(${k.x} * var(--u))`, top: `calc(${k.y} * var(--u))`, height: `calc(${k.h} * var(--u))`,
                   ...(k.w !== 1 ? { width: `calc(${k.w} * var(--u))` } : {}),
                   ...(kombi ? { ['--rang' as string]: Math.min(k.rang ?? 0, 48) } : {}),
+                  ...(mitFuss ? { ['--fuss' as string]: ANKER_FUSS } : {}),
                   ...(e ? { ['--vx' as string]: `${e.vx}px`, ['--vy' as string]: `${e.vy}px`, animationDelay: `${e.delay}ms` } : {}),
                 }}
                 draggable={false}
@@ -660,16 +702,40 @@ export default function Wand({ welt: weltSlug, bereich }: Props) {
                   ev.preventDefault();
                   if (unterdrueckeKlick.current) return;
                   // Welten mit „Tipp macht Anker“: erster Tipp sortiert, Tipp auf den Anker öffnet die Einzelansicht
-                  if (welt.funktionen.anker === 'tipp' && !istAnker) waehleAnker(k.teil);
+                  if (tippAnker && !istAnker) waehleAnker(k.teil);
                   else oeffne(k.teil, k.key);
                 }}
               >
-                <img src={k.teil.klein} alt="" width={k.teil.w} height={k.teil.h} decoding="async" draggable={false} />
+                <img src={k.teil.klein} alt="" width={k.teil.w} height={k.teil.h} decoding="async" draggable={false} loading={welt.funktionen.bilderNachladen && !istAnker ? 'lazy' : undefined} />
                 {!e && !kombi && beliebtKarten[k.key] ? <BeliebtEtikett stadt={beliebtKarten[k.key]} klein /> : null}
                 {k.prozent ? <span className="passt-etikett">passt {k.prozent} %</span> : null}
+                {mitFuss ? (
+                  <span className="anker-fuss">
+                    <span className="anker-titel">{k.teil.titel}</span>
+                    <span className="anker-zeile">{k.teil.preis ? <b>{k.teil.preis} €</b> : null}<span className="anker-ansehen">Ansehen</span></span>
+                  </span>
+                ) : null}
               </a>
             );
           })}
+          {/* Anker direkt merken (nur Welten mit „Tipp macht Anker“): liegt als eigener Knopf über der Ecke der Ankerkarte */}
+          {kombi && tippAnker && wandbild.anker && !offen ? (() => {
+            const ak = wandbild.karten[0];
+            const drin = gemerkt.includes(ak.teil.id);
+            return (
+              <button
+                key="anker-herz"
+                type="button"
+                className="anker-herz"
+                aria-pressed={drin}
+                aria-label={drin ? `${ak.teil.titel} aus der Merkliste nehmen` : `${ak.teil.titel} merken`}
+                style={{ left: `calc(${ak.x + ak.w} * var(--u))`, top: `calc(${ak.y} * var(--u))` }}
+                onClick={() => { if (!unterdrueckeKlick.current) zeigeToast(merkeUm(ak.teil.id) ? 'Gemerkt' : 'Aus der Merkliste entfernt'); }}
+              >
+                <Herz size={20} voll={drin} />
+              </button>
+            );
+          })() : null}
         </div>
       </div>
 
@@ -718,6 +784,7 @@ export default function Wand({ welt: weltSlug, bereich }: Props) {
                 onZurueck={() => schliesse()}
                 onWechsel={wechsle}
                 onAnker={welt.funktionen.anker ? ankerAusAnsicht : undefined}
+                istAnker={wandbild.anker?.id === offen.teil.id}
                 bildVersteckt={!!flug}
                 blass={blass}
               />

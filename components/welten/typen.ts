@@ -1,4 +1,4 @@
-import type { ComponentType, ForwardRefExoticComponent, RefAttributes } from 'react';
+import type { ComponentType, ForwardRefExoticComponent, ReactNode, RefAttributes } from 'react';
 import type { Teil } from '@/lib/motor/typen';
 
 /** Einzelansicht eines Teils. Der Ref zeigt auf das große Bild (Ziel des Flugs von der Karte). */
@@ -10,6 +10,8 @@ export type DetailProps = {
   onWechsel?: (t: Teil) => void;
   /** Im Overlay: macht das Teil zum Anker, die Wand sortiert sich danach. */
   onAnker?: (t: Teil) => void;
+  /** Die Wand ist gerade nach diesem Teil sortiert. */
+  istAnker?: boolean;
   bildVersteckt?: boolean;
   blass?: boolean;
 };
@@ -30,4 +32,6 @@ export type Erweiterung = {
   Leiste?: ComponentType<LeisteProps>;
   /** Zusatz unten in der Merkliste (z. B. „Als Wandset ansehen“). */
   MerkFuss?: ComponentType<{ gemerkt: Teil[] }>;
+  /** Lädt die Teile der Welt und zeigt die Wand (children) erst, wenn sie da sind. */
+  Tor?: ComponentType<{ children: ReactNode }>;
 };

@@ -11,16 +11,19 @@ npm run dev        # http://localhost:3000
 npm run build      # statischer Export nach out/ (läuft auf jedem Webspace, z. B. Hostinger)
 ```
 
-## Welten und Adressen (Stand Schritt 1, 11.12.2026, erster Vorschlag)
+## Welten und Adressen (Stand Schritt 2, 11.12.2026, erster Vorschlag)
 
 | Welt | Adresse | Stand |
 | --- | --- | --- |
 | An der Wand (Poster) | `/wand/`, auch die Startseite `/` | läuft auf dem Motor |
-| Im Wohnzimmer (Möbel, Teppiche) | `/wohnen/` | Platzhalter, kommt in Schritt 2 |
+| Im Wohnzimmer (Möbel, Teppiche) | `/wohnen/`, Vorschau nur mit Zugangscode (`/wohnen/#k=<Code>`) | läuft auf dem Motor, Testdaten |
 | Unter freiem Himmel | noch keine | steht blass im Menü („später“) |
 
 Weitere Adressen der Wand-Welt: `/wand/<stilwelt>/` (Einstieg aus einem Video), `/wand/motiv/<slug>/`,
 `/wand/wandset/`, `/wand/quiz/`. `/wand/?anker=<slug>` öffnet die Wand sortiert nach einem Motiv.
+
+Weitere Adressen der Wohnzimmer-Welt: `/wohnen/<bereich>/` (`sofas-sessel`, `tische`, `licht-deko`, `teppiche`),
+`/wohnen/?anker=<slug>` (Wand sortiert nach einem Teil), `/wohnen/?teil=<slug>` (Einzelansicht auf der Wand).
 
 Welten wechselt man über das Menü hinter dem Logo (kein Reiter, damit niemand beim Einstieg erschlagen wird).
 
@@ -37,7 +40,8 @@ Welten wechselt man über das Menü hinter dem Logo (kein Reiter, damit niemand 
 | `components/Wand.tsx` | Der Motor im Browser: Ziehen, Ausgleiten, Anker, Overlay mit Übergang, Merkliste |
 | `components/WeltMenue.tsx` | Logo oben links = Menü der Welten |
 | `components/WeltSeite.tsx` | Seite einer Welt (setzt Akzentfarbe, zeigt Wand oder Platzhalter) |
-| `components/welten/` | Was eine Welt zusätzlich mitbringt (Wand: Motivansicht, Leiste mit Drop/Quiz/Kamera, Wandset) |
+| `components/welten/` | Was eine Welt zusätzlich mitbringt (Wand: Motivansicht, Leiste mit Drop/Quiz/Kamera, Wandset. Wohnen: Tor für die verschlüsselten Daten, Einzelansicht eines Möbels) |
+| `scripts/wohnen-daten.mjs`, `public/daten/wohnen.enc` | Testdaten der Wohnzimmer-Welt, verschlüsselt (siehe unten) |
 | `lib/motive.ts`, `lib/daten.ts` | 40 Demo-Motive, Stilwelten (Welt „An der Wand“) |
 | `data/farben-wand.json` | Gemessene Farben der Poster (`node scripts/farben.mjs`), Grundlage der Passung |
 | `components/MotivDetail.tsx` | Motivansicht (Overlay und eigene Seite) |
@@ -54,6 +58,26 @@ Welten wechselt man über das Menü hinter dem Logo (kein Reiter, damit niemand 
 `funktionen.anker` der Welt steuert, wie ein Teil zum Anker wird: `'tipp'` (Wohnen, Schritt 2: Antippen sortiert die Wand)
 oder `'ansicht'` (Wand: Knopf „Wand danach sortieren“ in der Motivansicht, erster Vorschlag). Die Wand zeigt dann jedes Teil
 einmal, die passendsten am nächsten, die besten 6 mit „passt X %“. Der Chip oben links hebt die Sortierung wieder auf.
+
+Im Wohnzimmer hängt um den Anker zuerst je Art das Teil, das am besten passt (bester Teppich, Couchtisch, Leuchte …,
+`kombiReihe` in `lib/welten/wohnen.ts`), danach alles andere. Tipp auf den Anker öffnet die Einzelansicht, das Herz
+an seiner Ecke merkt ihn direkt. Auf dem Handy sind die Karten der Kombi-Wand etwas kleiner (`einheit.kombiHandy`), damit
+man um den Anker mehr sieht.
+
+### Wohnzimmer-Welt: Testdaten nur verschlüsselt
+
+Repo und Vorschau-Adressen sind öffentlich. Solange es keine Freigabe des Händlers gibt (Partnerprogramm, Feed), stehen
+dessen Titel, Preise und Bildadressen nirgends im Klartext:
+
+- Klartext liegt nur lokal unter `data/wohnen/` (gitignored) bzw. im Projektordner `raum-test/testdaten/`.
+- `WOHNEN_KEY=<Code> node scripts/wohnen-daten.mjs` packt daraus `public/daten/wohnen.enc` (AES-256-GCM) und bestimmt
+  dabei Stilgruppe, Material und Preislage je Teil.
+- Der Code steht nur im Vorschau-Link hinter `#k=` (wird nicht an den Server geschickt) und nie im Repo. Der Browser
+  packt die Daten damit aus (`Tor` in `components/welten/wohnen.tsx`) und merkt sich den Code auf dem Gerät.
+- Bilder: Originalfotos des Händlers, unverändert und direkt von dessen Bildserver (kein Freisteller, kein Zuschnitt).
+- Kein Partner-Link: Der Knopf „Bei … ansehen“ führt ohne Partner-Kennung zur Produktseite.
+- Bilder des Händlers (Wandbilder, Poster) sind nicht dabei, die gehören in die Welt „An der Wand“.
+- Keine eigene Seite je Teil (dafür müssten die Daten im Klartext ins HTML). Kommt mit dem echten Feed.
 
 ### Vorläufig
 

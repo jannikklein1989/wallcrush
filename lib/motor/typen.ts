@@ -33,6 +33,12 @@ export type Teil = {
   klein: string; // Bildadresse für die Wand
   gross: string; // Bildadresse für die Einzelansicht
   profil?: Profil;
+  // Angaben des Händlers, falls vorhanden (Wohnen: aus dem Feed)
+  marke?: string;
+  preis?: string; // fertig formatiert ohne Währung, z. B. „2.899“
+  preisAlt?: string;
+  farbwort?: string; // Farbname des Händlers, z. B. „Beige“
+  url?: string; // Seite des Teils beim Händler
 };
 
 /** Bereich einer Welt (Wand: Stilwelt). farbe = Wandton hinter den Karten. */
@@ -80,6 +86,8 @@ export type Welt = {
   bereiche: Bereich[];
   bereichWort: string; // „Stilwelt“, „Kategorie“ …
   teilWort: string; // „Motiv“, „Teil“ …
+  /** Kartenbreite in px, falls die Welt andere Karten braucht als die Vorgabe (104 Handy / 160 Desktop). */
+  einheit?: { handy: number; desktop: number; /** Handy, Kombi-Wand: etwas kleiner, damit man um den Anker mehr sieht. */ kombiHandy?: number };
   plan: Wandplan;
   einschuebe: Einschub[];
   teile: Teil[];
@@ -87,9 +95,20 @@ export type Welt = {
   teilPfad: (t: Teil) => string;
   /** Wie nah sind sich zwei Stilgruppen? 0…1 (1 = gleich). */
   stilNaehe: (a: string, b: string) => number;
+  /**
+   * Reihenfolge auf der Kombi-Wand. Bekommt alle Teile nach Passung sortiert (beste zuerst) und darf umstellen,
+   * z. B. damit um ein Sofa zuerst der beste Teppich, Tisch und die beste Leuchte hängen statt 17 anderer Sofas.
+   */
+  kombiReihe?: (anker: Teil, sortiert: { teil: Teil; wert: number }[]) => { teil: Teil; wert: number }[];
+  /** So viele Karten bekommen auf der Kombi-Wand „passt X %“ (Vorgabe 6). */
+  kombiTop?: number;
   funktionen: {
     /** Wann wird ein Teil zum Anker (Wand sortiert sich danach)? 'tipp' = direkt beim Antippen, 'ansicht' = Knopf in der Einzelansicht. */
     anker: 'tipp' | 'ansicht' | false;
+    /** true = jedes Teil hat eine eigene Seite (teilPfad). false = die Einzelansicht öffnet auf der Wand über „?teil=…“. */
+    teilSeite: boolean;
+    /** Bilder erst laden, wenn sie in die Nähe kommen (für Bilder, die beim Händler liegen). */
+    bilderNachladen: boolean;
     heranwandern: boolean; // nach dem Merken rücken ähnliche Teile heran
     ar: boolean; // „An meiner Wand ansehen“
     wandset: boolean;
@@ -102,5 +121,6 @@ export type Welt = {
     hinweis: string; // Pille beim ersten Besuch
     wandLabel: string; // für Screenreader
     ankerChip: string; // „Sortiert nach“
+    ankerToast?: string; // Hinweis beim ersten Anker (Welten mit anker: 'tipp')
   };
 };

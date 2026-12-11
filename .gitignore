@@ -6,3 +6,6 @@ next-env.d.ts
 .DS_Store
 .vercel
 public/ar/
+
+# Händler-Testdaten im Klartext: nie ins Repo (nur verschlüsselt unter public/daten/)
+data/wohnen/

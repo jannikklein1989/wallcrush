@@ -17,7 +17,9 @@ export const FUGE = 0.1; // in u
 const MIN_ABSTAND = 3.2; // in u: so weit sollen Wiederholungen eines Teils mindestens auseinander hängen
 const VERSATZ = [0, -0.35, -0.7, -0.15, -0.55]; // Spaltenstart versetzt
 const KOMBI_RAND = 0.5; // in u, Luft um die Kombi-Wand
-const KOMBI_TOP = 6; // so viele Karten bekommen „passt X %“
+const KOMBI_TOP = 6; // so viele Karten bekommen „passt X %“ (Welt kann es überschreiben)
+/** Welten mit „Tipp macht Anker“: unter dem Bild des Ankers steht eine Zeile mit Titel und „Ansehen“ (Höhe in u). */
+export const ANKER_FUSS = 0.5;
 
 export type Pt = { x: number; y: number };
 
@@ -224,10 +226,12 @@ export function stoeberWand(welt: Welt): Wandbild {
  * die passendsten am nächsten. sicht = sichtbarer Bereich in u, damit die Wolke die Form des Bildschirms bekommt.
  */
 export function baueKombi(welt: Welt, anker: Teil, sicht: { b: number; h: number }): Wandbild {
-  const sortiert = sortiereNachPassung(anker, welt.teile, welt.stilNaehe);
+  const nachPassung = sortiereNachPassung(anker, welt.teile, welt.stilNaehe);
+  const sortiert = welt.kombiReihe ? welt.kombiReihe(anker, nachPassung) : nachPassung;
+  const top = welt.kombiTop ?? KOMBI_TOP;
   const N = Math.max(6, welt.plan.spalten);
   const a0 = Math.floor(N / 2) - 1; // Anker belegt die Spalten a0 und a0 + 1
-  const wA = 2 + FUGE, hA = (wA * anker.h) / anker.w;
+  const wA = 2 + FUGE, hA = (wA * anker.h) / anker.w + (welt.funktionen.anker === 'tipp' ? ANKER_FUSS : 0);
   const oben: number[] = [], unten: number[] = [], leer: boolean[] = [];
   for (let c = 0; c < N; c++) {
     const imAnker = c === a0 || c === a0 + 1;
@@ -255,7 +259,7 @@ export function baueKombi(welt: Welt, anker: Teil, sicht: { b: number; h: number
     else unten[c] = y + h + FUGE;
     karten.push({
       key: teil.id, teil, x: spX(c), y, w: 1, h, bereich: teil.bereich, spalte: c, rang: i + 1,
-      ...(i < KOMBI_TOP && wert > 0 ? { rolle: 'top' as const, prozent: Math.min(99, Math.round(wert * 100)) } : {}),
+      ...(i < top && wert > 0 ? { rolle: 'top' as const, prozent: Math.min(99, Math.round(wert * 100)) } : {}),
     });
   });
 

@@ -12,11 +12,17 @@ import WeltMenue from './WeltMenue';
  */
 export default function WeltSeite({ welt: slug, bereich }: { welt: WeltSlug; bereich?: string }) {
   const w = holeWelt(slug);
-  const farben = { ['--aktion' as string]: w.akzent, ['--auf-aktion' as string]: w.aufAkzent } as React.CSSProperties;
+  const farben = {
+    ['--aktion' as string]: w.akzent,
+    ['--auf-aktion' as string]: w.aufAkzent,
+    // Kartenbreite der Welt, falls sie von der Vorgabe abweicht (siehe .welt in globals.css)
+    ...(w.einheit ? { ['--u-handy' as string]: `${w.einheit.handy}px`, ['--u-desktop' as string]: `${w.einheit.desktop}px` } : {}),
+    ...(w.einheit?.kombiHandy ? { ['--u-kombi-handy' as string]: `${w.einheit.kombiHandy}px` } : {}),
+  } as React.CSSProperties;
   const bereichName = bereich ? w.bereiche.find((b) => b.slug === bereich)?.name : undefined;
 
   if (w.status === 'bald') {
-    // Platzhalter, bis die Welt gebaut ist (Wohnen: Schritt 2)
+    // Platzhalter, bis eine Welt gebaut ist
     return (
       <div className="welt welt-platzhalter" data-welt={w.slug} style={farben}>
         <WeltMenue welt={w.slug} />

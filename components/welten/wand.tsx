@@ -18,7 +18,7 @@ import type { DetailProps, Erweiterung, LeisteProps } from './typen';
 const alsMotiv = (t: Teil) => t as Teil & Motiv;
 const alsTeil = (m: Motiv) => WAND_TEILE.find((t) => t.id === m.id)!;
 
-const Detail = forwardRef<HTMLImageElement, DetailProps>(function WandDetail({ teil, onWechsel, onAnker, ...rest }, ref) {
+const Detail = forwardRef<HTMLImageElement, DetailProps>(function WandDetail({ teil, onWechsel, onAnker, istAnker: _istAnker, ...rest }, ref) {
   return (
     <MotivDetail
       ref={ref}

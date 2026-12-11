@@ -73,7 +73,7 @@ export const WAND: Welt = {
     const d = Math.abs(i - j);
     return Math.min(d, STILWELTEN.length - d) === 1 ? 0.6 : 0.4;
   },
-  funktionen: { anker: 'ansicht', heranwandern: true, ar: true, wandset: true, quiz: true, drop: true, zufall: true, beliebt: true },
+  funktionen: { anker: 'ansicht', teilSeite: true, bilderNachladen: false, heranwandern: true, ar: true, wandset: true, quiz: true, drop: true, zufall: true, beliebt: true },
   texte: {
     hinweis: 'Wand ziehen · Motiv antippen',
     wandLabel: 'Bilderwand. Mit Pfeiltasten verschieben, mit Tab durch die Motive.',
