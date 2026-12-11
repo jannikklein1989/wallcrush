@@ -731,3 +731,30 @@ model-viewer::part(default-progress-bar) { display: none; }
 .tupfer { width: 16px; height: 16px; border-radius: 99px; box-shadow: inset 0 0 0 1px rgba(22, 21, 20, 0.18); margin-right: 8px; }
 .tupfer.zweit { margin-left: -14px; }
 .welt:not([data-welt='wand']) .tafel-etikett { color: var(--aktion); } /* Tafeln in der Akzentfarbe der Welt */
+
+/* ---------- Raumfotos auf der Wand (11.12., erster Vorschlag): breite Kacheln statt Texttafeln, Rissen und Löchern ---------- */
+.einschub-raum { display: block; padding: 0; border: 0; border-radius: 2px; overflow: hidden; cursor: pointer; background: var(--papier); box-shadow: var(--schatten-karte); -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
+.einschub-raum:focus-visible { outline-offset: 3px; box-shadow: var(--schatten-gehoben); }
+.foto-buehne { position: absolute; left: 0; top: 0; width: 100%; display: block; transition: scale var(--t-hover) var(--kurve-weich); }
+.foto-buehne > img:first-child { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: cover; pointer-events: none; -webkit-user-drag: none; }
+@media (hover: hover) and (pointer: fine) { .einschub-raum:hover .foto-buehne { scale: 1.03; } }
+/* Poster an der Wand im Raumfoto (Welt „An der Wand“): schmaler dunkler Rahmen, weicher Schatten */
+.foto-poster { position: absolute; translate: -50% 0; display: block; height: auto; pointer-events: none; border: max(2px, calc(var(--u) * 0.014)) solid #1d1c1b; box-shadow: 1px 2px 2px rgba(40, 25, 10, 0.22), 3px 8px 14px -5px rgba(40, 25, 10, 0.4); filter: saturate(0.94) brightness(0.96); }
+.foto-schild { max-width: calc(100% - 12px); overflow: hidden; text-overflow: ellipsis; }
+.passt-etikett.im-bild::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 5px; border-radius: 99px; background: var(--aktion); vertical-align: 1px; }
+
+/* Raum-Ansicht: ganzes Foto mit Punkten, daneben die Teile im Bild */
+.raum-ganz { position: relative; width: min(100%, calc(62dvh * 0.75)); border-radius: 2px; overflow: hidden; box-shadow: var(--schatten-karte); background: var(--wand) center / cover no-repeat; }
+@media (min-width: 640px) { .raum-ganz { width: min(100%, calc((100dvh - 90px) * 0.75)); } }
+.raum-ganz img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.raum-punkt { position: absolute; width: var(--ziel); height: var(--ziel); translate: -50% -50%; display: grid; place-items: center; padding: 0; border: 0; background: none; cursor: pointer; }
+.raum-punkt span, .raum-nr { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 99px; background: var(--papier); color: var(--tinte); font: 600 12px/1 var(--mono); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35), 0 0 0 4px rgba(255, 255, 255, 0.35); }
+@media (hover: hover) { .raum-punkt:hover span { background: var(--aktion); color: var(--auf-aktion); } }
+.raum-liste { list-style: none; margin: 18px 0 0; padding: 0; display: grid; gap: 10px; }
+.raum-liste a { position: relative; display: grid; grid-template-columns: 84px 1fr; gap: 14px; align-items: center; min-height: 84px; padding: 8px; border: 1px solid var(--linie); border-radius: 12px; text-decoration: none; color: var(--tinte); }
+@media (hover: hover) { .raum-liste a:hover { border-color: var(--tinte); } }
+.raum-liste img { display: block; width: 84px; height: auto; border-radius: 2px; background: var(--wand); }
+.raum-liste .raum-nr { position: absolute; left: 2px; top: 2px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3); }
+.raum-zeile { display: grid; gap: 2px; min-width: 0; font-size: 15px; line-height: 21px; }
+.raum-zeile b { font-weight: 650; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.raum-art { font-family: var(--mono); font-size: 11px; line-height: 16px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--tinte-2); }

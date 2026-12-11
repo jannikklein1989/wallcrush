@@ -1,14 +1,21 @@
 /**
- * Einschub in der Bilderwand (erster Vorschlag, 10.12.): Text, Riss, Rückwand oder Abdruck.
- * Inhalte und Positionen: lib/einschuebe.ts. Lage nach dem Layout: lib/motor/layout.ts.
+ * Einschub in der Wand: Raumfoto (seit 11.12., erster Vorschlag) oder die älteren Arten Text, Riss, Rückwand, Abdruck.
+ * Inhalte und Positionen: lib/einschuebe.ts (Wand) und lib/welten/wohnen.ts. Lage nach dem Layout: lib/motor/layout.ts.
  */
 import type { EinschubFertig } from '@/lib/motor/layout';
+import type { Teil } from '@/lib/motor/typen';
 
 type Props = {
   einschub: EinschubFertig;
   gedimmt: boolean;
   onZiel: (stil: string) => void;
   onFokus: () => void;
+  /** Raumfoto angetippt. */
+  onRaum?: (e: EinschubFertig) => void;
+  /** Raumfoto mit Poster an der Wand: das Teil, das dort hängt. */
+  haengt?: Teil;
+  /** Foto erst laden, wenn es in die Nähe kommt. */
+  nachladen?: boolean;
 };
 
 // Kleiner fester Zufall je Einschub, damit Loch und Riss bei jedem Laden gleich aussehen
@@ -59,7 +66,7 @@ function rissPfade(w: number, h: number, r: () => number) {
   return [zuPfad(haupt), zuPfad(ast(3, 1)), zuPfad(ast(7, -1))];
 }
 
-export default function EinschubFeld({ einschub: e, gedimmt, onZiel, onFokus }: Props) {
+export default function EinschubFeld({ einschub: e, gedimmt, onZiel, onFokus, onRaum, haengt, nachladen }: Props) {
   const h = e.y1 - e.y0;
   const stil: React.CSSProperties = {
     left: `calc(${e.x} * var(--u))`,
@@ -78,6 +85,32 @@ export default function EinschubFeld({ einschub: e, gedimmt, onZiel, onFokus }: 
     </span>
   );
   const label = [e.titel, beschriftung].filter(Boolean).join('. ');
+
+  if (e.art === 'raum') {
+    const r = e.raumFoto;
+    if (!r) return null;
+    const n = r.teile.length;
+    const schildchen = haengt ? haengt.titel : n > 0 ? `${n} Teile im Bild` : null;
+    return (
+      <button
+        type="button"
+        className={klasse}
+        style={stil}
+        onClick={() => onRaum?.(e)}
+        onFocus={onFokus}
+        aria-label={haengt ? `Raumfoto: ${haengt.titel} an der Wand. Öffnet das Motiv` : `Raumfoto: ${r.titel}. ${n} Teile im Bild. Öffnet den Raum`}
+      >
+        {/* Bühne im Format des ganzen Fotos, nach oben verschoben: Die Kachel zeigt nur den Ausschnitt ab r.oben */}
+        <span className="foto-buehne" style={{ aspectRatio: `${r.w} / ${r.h}`, transform: `translateY(${-r.oben * 100}%)` }}>
+          <img src={r.bild} alt="" draggable={false} decoding="async" loading={nachladen ? 'lazy' : undefined} />
+          {haengt && r.haengt ? (
+            <img className="foto-poster" src={haengt.klein} alt="" draggable={false} decoding="async" style={{ left: `${r.haengt.mitteX}%`, bottom: `${100 - r.haengt.unterkanteY}%`, width: `${r.haengt.breite}%`, aspectRatio: `${haengt.w} / ${haengt.h}` }} />
+          ) : null}
+        </span>
+        {schildchen ? <span className="passt-etikett foto-schild">{schildchen}</span> : null}
+      </button>
+    );
+  }
 
   if (e.art === 'text') {
     return (

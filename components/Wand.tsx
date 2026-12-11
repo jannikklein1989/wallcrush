@@ -13,8 +13,9 @@ import Link from 'next/link';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { BELIEBT } from '@/lib/beliebt';
 import { ANKER_FUSS, baueKombi, karteNaheStart, punktFuerTeil, stoeberWand, type Karte, type Pt, type Wandbild } from '@/lib/motor/layout';
+import { ausschnitt } from '@/lib/motor/bild';
 import { sortiereNachPassung } from '@/lib/motor/passung';
-import type { Teil, WeltSlug } from '@/lib/motor/typen';
+import type { Raum, Teil, WeltSlug } from '@/lib/motor/typen';
 import { INSTAGRAM_URL } from '@/lib/sozial';
 import { MARKE, welt as holeWelt } from '@/lib/welten';
 import BeliebtEtikett from './BeliebtEtikett';
@@ -112,6 +113,7 @@ function WandInnen({ welt: weltSlug, bereich }: Props) {
   const [chip, setChip] = useState(!!bereich);
   const [gedimmt, setGedimmt] = useState<string | null>(null); // Bereich, der hervorgehoben wird (Rest gedimmt)
   const [offen, setOffen] = useState<Offen | null>(null);
+  const [raumOffen, setRaumOffen] = useState<Raum | null>(null); // Raum-Ansicht (Raumfoto angetippt)
   const [flug, setFlug] = useState<Flug | null>(null);
   const [blass, setBlass] = useState(false);
   const [sheet, setSheet] = useState(false);
@@ -185,6 +187,7 @@ function WandInnen({ welt: weltSlug, bereich }: Props) {
     stoppAnim();
     u.current = einheit(!!t);
     setAnker(t ? { teil: t, sicht: { b: window.innerWidth / u.current, h: window.innerHeight / u.current } } : null);
+    setRaumOffen(null);
     setPille((p) => (p === 'an' ? 'weg' : p));
     if (t && welt.texte.ankerToast) {
       // Beim ersten Anker kurz sagen, was gerade passiert ist (einmal pro Sitzung)
@@ -196,7 +199,7 @@ function WandInnen({ welt: weltSlug, bereich }: Props) {
       } catch {}
     }
     try {
-      const { anker: _alt, ...rest } = history.state || {};
+      const { anker: _alt, raum: _raum, ...rest } = history.state || {};
       history.replaceState(t ? { ...rest, anker: t.slug } : rest, '', t ? `${basis.current}?anker=${t.slug}` : basis.current);
     } catch {}
   }, [welt, einheit]);
@@ -219,6 +222,7 @@ function WandInnen({ welt: weltSlug, bereich }: Props) {
     if (teilParam) history.replaceState(history.state, '', ankerTeil ? `${basis.current}?anker=${ankerTeil.slug}` : basis.current);
     // Welten ohne eigene Seite je Teil: „?teil=…“ öffnet die Einzelansicht direkt auf der Wand
     const teilOffen = !welt.funktionen.teilSeite && teilParam ? welt.teile.find((t) => t.slug === teilParam) : undefined;
+    const raumStart = welt.raeume?.find((x) => x.id === params.get('raum') && !x.haengt);
 
     if (ankerTeil) u.current = einheit(true);
     if (ankerTeil) setAnker({ teil: ankerTeil, sicht: { b: window.innerWidth / u.current, h: window.innerHeight / u.current } }); // Lage setzt der Effekt weiter unten
@@ -232,11 +236,12 @@ function WandInnen({ welt: weltSlug, bereich }: Props) {
     } else setze(ziel);
     setBereit(true);
     if (teilOffen) requestAnimationFrame(() => oeffne(teilOffen, null));
+    else if (raumStart) setRaumOffen(raumStart);
 
     // Hinweis-Pille: einmal pro Gerät und Welt
     const hinweisKey = welt.slug === 'wand' ? 'wc-hinweis' : `lc-hinweis-${welt.slug}`;
     try {
-      if (!teilOffen && !localStorage.getItem(hinweisKey)) {
+      if (!teilOffen && !raumStart && !localStorage.getItem(hinweisKey)) {
         localStorage.setItem(hinweisKey, '1');
         setPille('an');
       }
@@ -445,6 +450,28 @@ function WandInnen({ welt: weltSlug, bereich }: Props) {
     setOffen({ teil: m, key: reduzierteBewegung() ? null : key, phase: 'start' });
   };
 
+  // ---------- Raum-Ansicht (Raumfoto angetippt): ganzes Foto und die Teile darauf ----------
+  const oeffneRaum = (r: Raum) => {
+    stoppAnim();
+    merkePosition();
+    history.pushState({ ...(history.state || {}), raum: r.id, wand: pos.current }, '', `${basis.current}?raum=${r.id}`);
+    setPille('aus');
+    setRaumOffen(r);
+  };
+  const schliesseRaum = () => {
+    setRaumOffen(null);
+    if (history.state?.raum) history.back();
+    else history.replaceState(history.state, '', basis.current); // direkt über „?raum=…“ geöffnet
+    viewRef.current?.focus({ preventScroll: true });
+  };
+  useEffect(() => {
+    if (!raumOffen || offen) return;
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') schliesseRaum(); };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [raumOffen, offen]);
+
   useEffect(() => {
     const vorher = vorherIds.current;
     vorherIds.current = gemerkt;
@@ -497,7 +524,8 @@ function WandInnen({ welt: weltSlug, bereich }: Props) {
     if (overlayRef.current) overlayRef.current.scrollTop = 0;
     const kEl = karteEl(offen.key);
     const zielEl = bildRef.current;
-    if (!kEl || !zielEl) {
+    if (!kEl || !zielEl || offen.teil.fokus != null) {
+      // Kein Flug, wenn die Karte nur einen Ausschnitt zeigt: Karte und Einzelansicht haben verschiedene Formate
       requestAnimationFrame(() => setOffen((o) => (o ? { ...o, phase: 'offen' } : o)));
       return;
     }
@@ -514,7 +542,7 @@ function WandInnen({ welt: weltSlug, bereich }: Props) {
       if (!o || o.phase === 'schliesst') return o;
       const kEl = karteEl(o.key);
       const bEl = bildRef.current;
-      if (kEl && bEl && !reduzierteBewegung()) {
+      if (kEl && bEl && !reduzierteBewegung() && o.teil.fokus == null) {
         // Flieger startet am Detailbild und landet auf der Karte
         setFlug({ src: o.teil.klein, von: bEl.getBoundingClientRect(), ziel: bildVon(kEl), dauer: 340, laeuft: false });
         requestAnimationFrame(() => requestAnimationFrame(() => setFlug((f) => (f ? { ...f, laeuft: true } : f))));
@@ -540,6 +568,8 @@ function WandInnen({ welt: weltSlug, bereich }: Props) {
   useEffect(() => {
     const pop = (e: PopStateEvent) => {
       const slug = e.state?.teil as string | undefined;
+      const raumId = e.state?.raum as string | undefined;
+      setRaumOffen((raumId && welt.raeume?.find((x) => x.id === raumId)) || null);
       if (!slug) schliesse(true);
       else {
         const m = welt.teile.find((t) => t.slug === slug);
@@ -645,7 +675,7 @@ function WandInnen({ welt: weltSlug, bereich }: Props) {
         role="region"
         aria-label={welt.texte.wandLabel}
         onKeyDown={onKeyDown}
-        aria-hidden={offen ? true : undefined}
+        aria-hidden={offen || raumOffen ? true : undefined}
       >
         <div
           ref={flaecheRef}
@@ -672,6 +702,14 @@ function WandInnen({ welt: weltSlug, bereich }: Props) {
                   gedimmt={!!gedimmt && ein.bereichHier !== gedimmt}
                   onZiel={zumBereich}
                   onFokus={() => karteFokus({ x: ein.x, y: ein.y0, h: ein.y1 - ein.y0, w: ein.w })}
+                  haengt={ein.raumFoto?.haengt ? teilVon(ein.raumFoto.haengt.id) : undefined}
+                  nachladen
+                  onRaum={(x) => {
+                    if (unterdrueckeKlick.current || !x.raumFoto) return;
+                    const poster = x.raumFoto.haengt ? teilVon(x.raumFoto.haengt.id) : undefined;
+                    if (poster) oeffne(poster, null); // Poster im Raum: öffnet das Motiv
+                    else oeffneRaum(x.raumFoto);
+                  }}
                 />
               );
             }
@@ -706,9 +744,10 @@ function WandInnen({ welt: weltSlug, bereich }: Props) {
                   else oeffne(k.teil, k.key);
                 }}
               >
-                <img src={k.teil.klein} alt="" width={k.teil.w} height={k.teil.h} decoding="async" draggable={false} loading={welt.funktionen.bilderNachladen && !istAnker ? 'lazy' : undefined} />
+                <img src={k.teil.klein} alt="" width={k.teil.w} height={k.teil.h} decoding="async" draggable={false} loading={welt.funktionen.bilderNachladen && !istAnker ? 'lazy' : undefined} style={ausschnitt(k.teil)} />
                 {!e && !kombi && beliebtKarten[k.key] ? <BeliebtEtikett stadt={beliebtKarten[k.key]} klein /> : null}
                 {k.prozent ? <span className="passt-etikett">passt {k.prozent} %</span> : null}
+                {k.raum && !e ? <span className="passt-etikett im-bild">im Bild</span> : null}
                 {mitFuss ? (
                   <span className="anker-fuss">
                     <span className="anker-titel">{k.teil.titel}</span>
@@ -765,7 +804,16 @@ function WandInnen({ welt: weltSlug, bereich }: Props) {
 
       {pille !== 'aus' ? <div className={`pille${pille === 'weg' ? ' weg' : ''}`} onTransitionEnd={() => setPille('aus')}>{welt.texte.hinweis}</div> : null}
 
-      {!offen && E?.Leiste ? <E.Leiste mitteTeil={mitteTeil} gemerkt={merkTeile} zufall={zufall} ruhig={!sheet} /> : null}
+      {!offen && !raumOffen && E?.Leiste ? <E.Leiste mitteTeil={mitteTeil} gemerkt={merkTeile} zufall={zufall} ruhig={!sheet} /> : null}
+
+      {raumOffen && E?.Raum ? (
+        <div className="overlay offen" role="dialog" aria-modal="true" aria-label={raumOffen.titel} aria-hidden={offen ? true : undefined}>
+          <div className="overlay-grund" />
+          <div className="overlay-inhalt">
+            <E.Raum raum={raumOffen} onZurueck={schliesseRaum} onTeil={(t) => oeffne(t, null)} />
+          </div>
+        </div>
+      ) : null}
 
       {offen && (
         <div
@@ -816,7 +864,7 @@ function WandInnen({ welt: weltSlug, bereich }: Props) {
               <div className="aehnlich-raster">
                 {merkTeile.map((m) => (
                   <a key={m.id} href={welt.teilPfad(m)} aria-label={m.titel} onClick={(e) => { e.preventDefault(); setSheet(false); oeffne(m, null); }}>
-                    <img src={m.klein} alt="" width={m.w} height={m.h} style={{ aspectRatio: `${m.w} / ${m.h}` }} />
+                    <img src={m.klein} alt="" width={m.w} height={m.h} style={ausschnitt(m, true)} />
                   </a>
                 ))}
               </div>

@@ -1,5 +1,5 @@
 import type { ComponentType, ForwardRefExoticComponent, ReactNode, RefAttributes } from 'react';
-import type { Teil } from '@/lib/motor/typen';
+import type { Raum, Teil } from '@/lib/motor/typen';
 
 /** Einzelansicht eines Teils. Der Ref zeigt auf das große Bild (Ziel des Flugs von der Karte). */
 export type DetailProps = {
@@ -32,6 +32,8 @@ export type Erweiterung = {
   Leiste?: ComponentType<LeisteProps>;
   /** Zusatz unten in der Merkliste (z. B. „Als Wandset ansehen“). */
   MerkFuss?: ComponentType<{ gemerkt: Teil[] }>;
+  /** Raum-Ansicht: ganzes Raumfoto mit den Teilen darauf (öffnet beim Tipp auf ein Raumfoto der Wand). */
+  Raum?: ComponentType<{ raum: Raum; onZurueck: () => void; onTeil: (t: Teil) => void }>;
   /** Lädt die Teile der Welt und zeigt die Wand (children) erst, wenn sie da sind. */
   Tor?: ComponentType<{ children: ReactNode }>;
 };

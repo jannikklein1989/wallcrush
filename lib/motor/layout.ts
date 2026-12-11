@@ -11,7 +11,7 @@
  * (104px Handy, 160px Desktop), die Fuge ist 0,1 u.
  */
 import { sortiereNachPassung } from './passung';
-import type { Einschub, Region, Teil, Welt } from './typen';
+import type { Einschub, Raum, Region, Teil, Welt } from './typen';
 
 export const FUGE = 0.1; // in u
 const MIN_ABSTAND = 3.2; // in u: so weit sollen Wiederholungen eines Teils mindestens auseinander hängen
@@ -35,12 +35,13 @@ export type Karte = {
   rolle?: 'anker' | 'top';
   prozent?: number; // Passung zum Anker (nur Kombi)
   rang?: number; // Reihenfolge nach Passung (nur Kombi), für die Einflug-Verzögerung
+  raum?: string; // Stöbern: Das Teil ist auf dem Raumfoto nebenan zu sehen (id des Raums)
 };
 
 /** Einschub nach dem Layout: echte Lage in u. */
 export type Luecke = Einschub & { x: number; y0: number; y1: number; w: number; c0: number; c1: number; bereichHier: string };
 export type EinschubZeile = { text: string; ziel?: string; pfeil?: string };
-export type EinschubFertig = Omit<Luecke, 'zeilen'> & { zeilen: EinschubZeile[] };
+export type EinschubFertig = Omit<Luecke, 'zeilen'> & { zeilen: EinschubZeile[]; raumFoto?: Raum };
 
 export type Wandbild = {
   art: 'stoebern' | 'kombi';
@@ -81,16 +82,31 @@ function baueStoebern(welt: Welt): Wandbild {
   const farbeVon = (slug: string) => bereiche.find((b) => b.slug === slug)?.farbe ?? 'transparent';
   const nameVon = (slug: string) => bereiche.find((b) => b.slug === slug)?.name ?? slug;
 
+  const pools = new Map<string, Teil[]>();
+  for (const b of bereiche) pools.set(b.slug, teile.filter((t) => t.bereich === b.slug));
+  const GROESSTE = Math.max(...teile.map((t) => t.h / t.w));
+  const raumVon = new Map((welt.raeume ?? []).map((x) => [x.id, x]));
+  const teilVon = new Map(teile.map((t) => [t.id, t]));
+
+  /**
+   * Ein Durchlauf über alle Spalten. Ohne `fest` rücken Einschübe an die Karte darüber (wie bisher).
+   * Mit `fest` (Lage der Einschübe aus dem ersten Durchlauf) hängen rund um jedes Raumfoto die Teile, die darauf zu sehen sind.
+   */
+  const lauf = (fest?: Map<string, number>) => {
   const r = rng(plan.seed);
   const karten: Karte[] = [];
   const orte: Record<string, Pt[]> = {};
-  const pools = new Map<string, Teil[]>();
-  for (const b of bereiche) pools.set(b.slug, teile.filter((t) => t.bereich === b.slug));
   const luecken: (Luecke & { fix: boolean })[] = welt.einschuebe.map((e) => {
     const c0 = Math.max(0, Math.min(SPALTEN - e.breite, Math.round(e.spalte)));
-    return { ...e, c0, c1: c0 + e.breite - 1, x: spX(c0), w: e.breite + (e.breite - 1) * FUGE, y0: e.y, y1: e.y + e.hoehe, bereichHier: '', fix: false };
+    const y0 = fest?.get(e.id) ?? e.y;
+    return { ...e, c0, c1: c0 + e.breite - 1, x: spX(c0), w: e.breite + (e.breite - 1) * FUGE, y0, y1: y0 + e.hoehe, bereichHier: '', fix: !!fest };
   });
-  const GROESSTE = Math.max(...teile.map((t) => t.h / t.w));
+  // Je Raumfoto: Teile aus dem Bild, die noch nicht daneben hängen
+  const umsFoto = new Map<string, Teil[]>();
+  if (fest) for (const l of luecken) {
+    const raum = l.raum ? raumVon.get(l.raum) : undefined;
+    if (raum && !raum.haengt) umsFoto.set(l.id, raum.teile.map((p) => teilVon.get(p.id)).filter((t): t is Teil => !!t));
+  }
 
   for (let s = 0; s < SPALTEN; s++) {
     const x = spX(s);
@@ -115,6 +131,22 @@ function baueStoebern(welt: Welt): Wandbild {
             continue;
           }
         }
+      }
+      // Platz direkt an einem Raumfoto (darüber, darunter oder daneben)? Dann hängt hier ein Teil aus dem Bild.
+      const amFoto = luecken.find((l) => {
+        if (!umsFoto.get(l.id)?.length) return false;
+        if (s >= l.c0 && s <= l.c1) return (maxH < Infinity && l === loch) || (y >= l.y1 && y - l.y1 < 0.3);
+        return (s === l.c0 - 1 || s === l.c1 + 1) && y > l.y0 - 0.55 && y < l.y1 - 0.3;
+      });
+      const ausBild = amFoto ? umsFoto.get(amFoto.id)!.find((t) => t.h / t.w <= maxH + 1e-6) : undefined;
+      if (amFoto && ausBild) {
+        const h = ausBild.h / ausBild.w;
+        umsFoto.get(amFoto.id)!.splice(umsFoto.get(amFoto.id)!.indexOf(ausBild), 1);
+        (orte[ausBild.id] ??= []).push({ x: x + 0.5, y: y + h / 2 });
+        karten.push({ key: `${s}-${n}`, teil: ausBild, x, y, w: 1, h, bereich: regionBei(s, y + 0.7).bereich, spalte: s, raum: amFoto.raum });
+        y += h + FUGE;
+        n++;
+        continue;
       }
       const cy = y + 0.7;
       const reg = regionBei(s, cy);
@@ -157,10 +189,19 @@ function baueStoebern(welt: Welt): Wandbild {
     }
   }
   for (const l of luecken) l.bereichHier = regionBei(l.c0, (l.y0 + l.y1) / 2).bereich;
+  return { karten, luecken };
+  };
+
+  let { karten, luecken } = lauf();
+  if (luecken.some((l) => { const raum = l.raum ? raumVon.get(l.raum) : undefined; return !!raum && !raum.haengt && raum.teile.length > 0; })) {
+    ({ karten, luecken } = lauf(new Map(luecken.map((l) => [l.id, l.y0]))));
+  }
 
   const startpunkt = (bereich?: string): Pt => {
     const reg = bereich ? REGIONEN.find((x) => x.bereich === bereich) : undefined;
     if (reg) return { x: (spX(reg.c0) + spX(reg.c1) + 1) / 2, y: Math.min(reg.y0 + 4, (reg.y0 + reg.y1) / 2) };
+    const l = plan.start.einschub ? luecken.find((x) => x.id === plan.start.einschub) : undefined;
+    if (l) return { x: l.x + l.w / 2, y: (l.y0 + l.y1) / 2 };
     return { x: spX(plan.start.spalte) - FUGE / 2, y: plan.start.y };
   };
 
@@ -198,6 +239,7 @@ function baueStoebern(welt: Welt): Wandbild {
     const mx = l.x + l.w / 2, my = (l.y0 + l.y1) / 2;
     return {
       ...l,
+      raumFoto: l.raum ? raumVon.get(l.raum) : undefined,
       zeilen: (l.zeilen ?? []).map((z) => {
         if (!z.ziel) return { text: z.text ?? '' };
         const p = startpunkt(z.ziel);

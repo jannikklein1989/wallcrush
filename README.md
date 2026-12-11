@@ -69,12 +69,20 @@ man um den Anker mehr sieht.
 Repo und Vorschau-Adressen sind öffentlich. Solange es keine Freigabe des Händlers gibt (Partnerprogramm, Feed), stehen
 dessen Titel, Preise und Bildadressen nirgends im Klartext:
 
-- Klartext liegt nur lokal unter `data/wohnen/` (gitignored) bzw. im Projektordner `raum-test/testdaten/`.
+- Klartext liegt nur lokal unter `data/wohnen/` (gitignored) bzw. im Projektordner (`raum-test/testdaten/` und
+  `livingcrush/testdaten/` für die Raumfotos und ihre Teile).
 - `WOHNEN_KEY=<Code> node scripts/wohnen-daten.mjs` packt daraus `public/daten/wohnen.enc` (AES-256-GCM) und bestimmt
   dabei Stilgruppe, Material und Preislage je Teil.
 - Der Code steht nur im Vorschau-Link hinter `#k=` (wird nicht an den Server geschickt) und nie im Repo. Der Browser
   packt die Daten damit aus (`Tor` in `components/welten/wohnen.tsx`) und merkt sich den Code auf dem Gerät.
-- Bilder: Originalfotos des Händlers, unverändert und direkt von dessen Bildserver (kein Freisteller, kein Zuschnitt).
+- Bilder: Originalfotos des Händlers, direkt von dessen Bildserver, kein Freisteller. **Zuschnitt nur in der Vorschau**
+  (Jannik, 11.12.2026): Karten zeigen je nach Teil einen Ausschnitt (quer, quadratisch oder das ganze Foto), Raumfotos
+  hängen als breite Kacheln. Live nur mit Freigabe des Händlers. Schalter: `ZUSCHNITT` in `lib/welten/wohnen.ts`.
+  Einzelansicht und Raum-Ansicht zeigen immer das ganze Foto.
+- Raumfotos (11.12., erster Vorschlag): Einschub der Art `raum` (`Welt.raeume`). Rund um das Foto hängen die Teile, die
+  darauf zu sehen sind (`lib/motor/layout.ts`, zweiter Durchlauf). Tipp öffnet die Raum-Ansicht (`?raum=…`) mit Punkten
+  auf den Teilen. In der Welt „An der Wand“ sind es die eigenen Raumfotos mit einem Poster an der Wand
+  (`lib/einschuebe.ts`); sie ersetzen dort Texttafeln, Riss, Loch und Abdruck.
 - Kein Partner-Link: Der Knopf „Bei … ansehen“ führt ohne Partner-Kennung zur Produktseite.
 - Bilder des Händlers (Wandbilder, Poster) sind nicht dabei, die gehören in die Welt „An der Wand“.
 - Keine eigene Seite je Teil (dafür müssten die Daten im Klartext ins HTML). Kommt mit dem echten Feed.

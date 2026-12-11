@@ -39,6 +39,27 @@ export type Teil = {
   preisAlt?: string;
   farbwort?: string; // Farbname des Händlers, z. B. „Beige“
   url?: string; // Seite des Teils beim Händler
+  /**
+   * Die Karte zeigt nur einen Ausschnitt des Fotos (w und h sind dann die Maße des Ausschnitts):
+   * senkrechte Lage in %, wie bei object-position (0 = oberer Rand, 100 = unterer Rand). Die Einzelansicht zeigt das ganze Foto.
+   */
+  fokus?: number;
+};
+
+/** Ein Raumfoto, auf dem mehrere Teile zu sehen sind. Hängt als breite Kachel auf der Wand (Einschub der Art 'raum'). */
+export type Raum = {
+  id: string;
+  titel: string;
+  bild: string; // Bildadresse für die Wand
+  gross: string; // Bildadresse für die Raum-Ansicht
+  w: number; // Maße des ganzen Fotos
+  h: number;
+  /** Oberkante des Ausschnitts, den die Kachel zeigt, als Anteil der Fotohöhe (0…1). */
+  oben: number;
+  /** Teile im Bild mit ihrer Lage im Foto in % (für die Punkte in der Raum-Ansicht). Sie hängen auf der Wand rund um die Kachel. */
+  teile: { id: string; x: number; y: number }[];
+  /** Ein Teil der Welt hängt im Foto (Poster an der Wand): Mitte und Unterkante in % des Fotos, Breite in % der Fotobreite. Tipp öffnet dieses Teil. */
+  haengt?: { id: string; mitteX: number; unterkanteY: number; breite: number };
 };
 
 /** Bereich einer Welt (Wand: Stilwelt). farbe = Wandton hinter den Karten. */
@@ -52,10 +73,12 @@ export type Zeile = { text?: string; ziel?: string };
 /** Stelle ohne Teil, die die Wand auflockert. Beschreibung der Arten: lib/einschuebe.ts */
 export type Einschub = {
   id: string;
-  art: 'text' | 'riss' | 'rueckwand' | 'abdruck';
+  art: 'text' | 'riss' | 'rueckwand' | 'abdruck' | 'raum';
+  /** Art 'raum': id des Raumfotos (Welt.raeume). */
+  raum?: string;
   spalte: number;
   y: number;
-  breite: 1 | 2;
+  breite: 1 | 2 | 3;
   hoehe: number;
   etikett?: string;
   titel?: string;
@@ -66,7 +89,8 @@ export type Wandplan = {
   spalten: number;
   hoehe: number; // in u (u = Kartenbreite)
   regionen: Region[];
-  start: { spalte: number; y: number }; // hier öffnet die Wand
+  /** Hier öffnet die Wand. Mit `einschub` (id): mittig auf diesem Einschub, z. B. dem Raumfoto am Start. */
+  start: { spalte: number; y: number; einschub?: string };
   seed: number; // fester Zufall: gleiche Wand auf Server und im Browser
   randMischung: number; // Anteil Karten aus dem Nachbarbereich an den Rändern (0…1)
 };
@@ -90,6 +114,8 @@ export type Welt = {
   einheit?: { handy: number; desktop: number; /** Handy, Kombi-Wand: etwas kleiner, damit man um den Anker mehr sieht. */ kombiHandy?: number };
   plan: Wandplan;
   einschuebe: Einschub[];
+  /** Raumfotos für Einschübe der Art 'raum'. */
+  raeume?: Raum[];
   teile: Teil[];
   /** Adresse der Einzelansicht eines Teils. */
   teilPfad: (t: Teil) => string;
