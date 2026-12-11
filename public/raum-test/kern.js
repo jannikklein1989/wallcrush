@@ -339,7 +339,7 @@ const EBENEN = [
   { kat: 'stehleuchten', platz: 'links neben dem Sofa', art: 'boden', x: .5, z: 2.1, nachH: true, mass: (m) => ({ h: Math.max(1.35, Math.min(1.65, m.h || 1.55)) }) },
   { kat: 'sofas', platz: 'Mitte, an der Wand', art: 'boden', x: 2.4, z: 1.5, mass: (m) => ({ w: Math.max(1.8, Math.min(2.4, (m.w || 2.4) * .88)) }) },
   { kat: 'sessel', platz: 'rechts, leicht vorn', art: 'boden', x: 4.05, z: 1.32, mass: (m) => ({ w: Math.min(.95, m.w || .92) }) },
-  { kat: 'couchtische', platz: 'vorn, mittig', art: 'boden', x: 2.4, z: .42, mass: (m) => ({ w: Math.max(.8, Math.min(1.1, m.w || 1)) }) },
+  { kat: 'couchtische', platz: 'vorn, mittig', art: 'boden', x: 2.4, z: .42, mass: (m) => ({ w: Math.max(.75, Math.min(1.0, (m.w || 1) * .9)) }) },
 ];
 const MUSTER = ['glatt', 'glatt', 'glatt', 'putz', 'streifen', 'halb', 'paneel', 'kassette', 'lamellen', 'punkte', 'bogen'];
 // 50 Raum-Varianten = feste Liste aus Wandfarbe × Wandart × Boden (immer dieselbe Reihenfolge)
