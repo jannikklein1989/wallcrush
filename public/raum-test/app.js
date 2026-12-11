@@ -1,12 +1,12 @@
 /* Wallcrush Raum-Test · Oberfläche: Einstieg, drei Anordnungen (Haus, Galerie, Wischen), Raumansicht. */
 (() => {
 'use strict';
-const { D, KAT, FOKUS, P, LOOKS, nameVon, VORLAGE, FAMILIE, U, wuerfle, wuerfleLooks, zeichneRaum, fuelleRaum, schneide, el } = window.WC;
+const { D, KAT, FOKUS, P, LOOKS, nameVon, VORLAGE, FAMILIE, U, EBENEN, VARIANTEN, wuerfle, wuerfleLooks, wuerfleEbenen, zeichneRaum, fuelleRaum, schneide, el } = window.WC;
 const $ = (s, r = document) => r.querySelector(s);
-const RH = 800, WANDST = 64, AUSSEN = 104, DECKE = 104, DACH = 300, SOCKEL = 170;
+const RH = 800, WANDST = 64, WAND_E = 22, AUSSEN = 104, DECKE = 104, DACH = 300, SOCKEL = 170;
 const url = new URLSearchParams(location.search);
 const merke = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { return null; } };
-const Z = { fokus: null, anordnung: url.get('a') || merke('wc-raum-anordnung') || 'haus', raumart: !LOOKS.length ? 'baukasten' : (['mix', 'fotos', 'baukasten'].includes(url.get('r') || merke('wc-raum-art2')) ? (url.get('r') || merke('wc-raum-art2')) : 'mix'), seed: Number(url.get('seed')) || (Date.now() % 2147483647), haus: null, flaeche: null, liste: [] };
+const Z = { fokus: null, anordnung: url.get('a') || merke('wc-raum-anordnung') || 'haus', raumart: ['ebenen', 'fotos', 'mix', 'baukasten'].includes(url.get('r') || merke('wc-raum-art3')) ? (url.get('r') || merke('wc-raum-art3')) : 'ebenen', seed: Number(url.get('seed')) || (Date.now() % 2147483647), haus: null, flaeche: null, liste: [] };
 const flaeche = $('#flaeche'), mini = $('#mini'), zoomknopf = $('#k-zoom'), ansicht = $('#ansicht');
 
 if (!D.zeilen.length) { $('#leer').hidden = false; $('#einstieg').hidden = true; return; }
@@ -29,13 +29,13 @@ function setzeFokus(kat, neuWuerfeln) {
   if (neuWuerfeln) Z.seed = (Z.seed * 16807 + 12345) % 2147483647;
   Z.fokus = kat; $('#einstieg').hidden = true; schliesse();
   document.querySelectorAll('.chip').forEach((c) => c.setAttribute('aria-pressed', c.dataset.k === kat));
-  Z.haus = (Z.raumart !== 'baukasten' && wuerfleLooks(kat, Z.seed, { wand: WANDST / U, mix: Z.raumart === 'mix' })) || wuerfle(kat, Z.seed, { wand: WANDST / U });
+  Z.haus = Z.raumart === 'ebenen' ? wuerfleEbenen(kat, Z.seed, { wand: WAND_E / U }) : (Z.raumart !== 'baukasten' && wuerfleLooks(kat, Z.seed, { wand: WANDST / U, mix: Z.raumart === 'mix' })) || wuerfle(kat, Z.seed, { wand: WANDST / U });
   Z.liste = Z.haus.etagen.flat();
   zeige();
 }
 $('#k-wuerfel').onclick = () => setzeFokus(Z.fokus || 'alle', true);
-$('#raumart').onclick = (e) => { const b = e.target.closest('button'); if (!b || b.disabled) return; Z.raumart = b.dataset.r; merke('wc-raum-art2', Z.raumart); setzeFokus(Z.fokus || 'alle'); };
-if (!LOOKS.length) document.querySelectorAll('#raumart [data-r=fotos], #raumart [data-r=mix]').forEach((b) => { b.disabled = true; b.title = 'Keine Fotos im Datensatz'; });
+$('#raumart').onclick = (e) => { const b = e.target.closest('button'); if (!b || b.disabled) return; Z.raumart = b.dataset.r; merke('wc-raum-art3', Z.raumart); setzeFokus(Z.fokus || 'alle'); };
+if (!LOOKS.length) document.querySelectorAll('#raumart [data-r=fotos]').forEach((b) => { b.disabled = true; b.title = 'Keine Fotos im Datensatz'; });
 $('#anordnung').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; Z.anordnung = b.dataset.a; merke('wc-raum-anordnung', Z.anordnung); zeige(); };
 
 /* ---------- Beobachter: Räume erst füllen, wenn sie in die Nähe kommen ---------- */
@@ -45,7 +45,7 @@ const schildText = (r) => r.typ === 'video' ? `<b>${r.etage}.${r.nr}</b><span cl
 
 function zeige() {
   document.querySelectorAll('#anordnung button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.a === Z.anordnung));
-  document.querySelectorAll('#raumart button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.r === (Z.haus.fotos ? (Z.haus.mix ? 'mix' : 'fotos') : 'baukasten')));
+  document.querySelectorAll('#raumart button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.r === (Z.haus.ebenen ? 'ebenen' : Z.haus.fotos ? 'fotos' : '')));
   document.body.classList.toggle('wisch-an', Z.anordnung === 'wisch');
   flaeche.textContent = ''; flaeche.className = 'flaeche'; document.querySelector('.wisch')?.remove(); document.querySelector('.wisch-lage')?.remove();
   if (Z.flaeche) { Z.flaeche.aus(); Z.flaeche = null; }
@@ -68,11 +68,11 @@ function zelle(r, x, y, sk) {
 
 /* ---------- A · Haus: Gebäude-Querschnitt mit Wänden und Decken zwischen den Räumen ---------- */
 function baueHaus() {
-  const h = Z.haus, n = h.etagen.length, innen = h.breite * U, w = innen + 2 * AUSSEN, koerperH = n * (RH + DECKE) + 60, hoehe = DACH + koerperH + SOCKEL;
-  const welt = el('div', 'welt haus', `width:${w}px;height:${hoehe}px`), zellen = [];
+  const h = Z.haus, n = h.etagen.length, WST = h.ebenen ? WAND_E : WANDST, innen = h.breite * U, w = innen + 2 * AUSSEN, koerperH = n * (RH + DECKE) + 60, hoehe = DACH + koerperH + SOCKEL;
+  const welt = el('div', 'welt haus' + (h.ebenen ? ' raster' : ''), `width:${w}px;height:${hoehe}px`), zellen = [];
   welt.append(el('div', 'dach', `left:-30px;top:${DACH - 26}px;width:${w + 60}px;height:26px`));
   const s1 = el('div', 'dach-schrift', `left:${AUSSEN}px;top:${DACH - 26 - 178}px`); s1.textContent = 'wallcrush'; welt.append(s1);
-  const s2 = el('div', 'dach-zeile', `left:${AUSSEN + 1010}px;top:${DACH - 90}px`); s2.textContent = h.ersatz ? 'Kein Foto mit ' + KAT[h.fokus].name + ' im Test, gemischt' : h.fokus === 'alle' ? 'Haus der gemischten Räume' : 'Fokus: ' + KAT[h.fokus].name; welt.append(s2);
+  const s2 = el('div', 'dach-zeile', `left:${AUSSEN + 1010}px;top:${DACH - 90}px`); s2.textContent = h.ebenen ? (h.fokus === 'alle' ? 'Ein Raum, jedes Mal anders' : 'Ein Raum · Fokus: ' + KAT[h.fokus].name) : h.ersatz ? 'Kein Foto mit ' + KAT[h.fokus].name + ' im Test, gemischt' : h.fokus === 'alle' ? 'Haus der gemischten Räume' : 'Fokus: ' + KAT[h.fokus].name; welt.append(s2);
   welt.append(el('div', 'koerper', `left:0;top:${DACH}px;width:${w}px;height:${koerperH}px`));
   h.etagen.forEach((reihe, i) => {
     const y = DACH + 60 + i * (RH + DECKE); let x = AUSSEN;
@@ -80,7 +80,7 @@ function baueHaus() {
     reihe.forEach((r) => {
       const z = zelle(r, x, y, 1); z.append(el('div', 'tiefe')); welt.append(z); const rw = r.Wm * U; zellen.push({ x, y, w: rw, h: RH, r });
       const s = el('div', 'schild', `left:${x + 6}px;top:${y + RH + 30}px;width:${rw - 12}px`); s.innerHTML = schildText(r); welt.append(s);
-      x += rw + WANDST;
+      x += rw + WST;
     });
   });
   const so = el('div', 'sockelzone', `left:-30px;top:${DACH + koerperH}px;width:${w + 60}px;height:${SOCKEL}px`);
@@ -125,7 +125,7 @@ function ziehFlaeche(vp, welt, W, H, opt) {
   let x = 0, y = 0, s = 1, vx = 0, vy = 0, raf = 0, weg = 0, anim = 0; const finger = new Map(); let pinch = null, letzte = null;
   const RAND = () => ({ l: 16, r: 16, t: 110, b: 76 });
   const weit = () => Math.min((vp.clientWidth - 32) / W, (vp.clientHeight - 200) / H * 1.0, 1) ;
-  const nah = () => Math.max(weit() * 1.05, Math.min(.62, (vp.clientHeight * .46) / RH, vp.clientWidth / (3.3 * 320)));
+  const nah = () => Math.max(weit() * 1.05, Math.min(.62, (vp.clientHeight * .46) / RH, vp.clientWidth / ((Z.haus.raumB || 1056) * (Z.haus.raumB ? 1.05 : 1))));
   const smax = () => Math.max(nah() * 2.2, .7);
   function klemme() { const R = RAND(), vw = vp.clientWidth, vh = vp.clientHeight, w = W * s, h = H * s;
     x = w + R.l + R.r <= vw ? (vw - w) / 2 : Math.min(R.l, Math.max(vw - w - R.r, x));
@@ -173,10 +173,11 @@ function baueKarte(r, opt = {}) {
     info.innerHTML = `<span class="mono">Etage ${r.etage} · Zimmer ${r.nr} · Platzhalter</span><h2>Hier läuft später dein UGC-Video</h2><p class="quelle" style="font-size:14px;margin:0 0 4px">Das Video spielt direkt im Haus. Jedes Produkt, das im Clip vorkommt, bekommt einen Punkt und führt zum Händler. So wirbt ein Bilder-Video auch für Sofa und Teppich.</p>`;
   } else {
     const f = r.fokus;
-    info.innerHTML = `<span class="mono">${f.marke} · ${nameVon(f)}</span><h2></h2><div class="preisreihe"><a class="preis" target="_blank" rel="noopener nofollow">${f.preis} €</a>${f.alt ? `<s>${f.alt} €</s>` : ''}<span class="mono">Etage ${r.etage} · Zimmer ${r.nr} · ${r.typ === 'look' ? 'Originalfoto' : FAMILIE[r.familie].name}</span></div><a class="knopf-haendler" target="_blank" rel="noopener nofollow">Bei ${D.haendler} ansehen ↗</a>`;
+    info.innerHTML = `<span class="mono">${f.marke} · ${nameVon(f)}</span><h2></h2><div class="preisreihe"><a class="preis" target="_blank" rel="noopener nofollow">${f.preis} €</a>${f.alt ? `<s>${f.alt} €</s>` : ''}<span class="mono">Etage ${r.etage} · Zimmer ${r.nr} · ${r.typ === 'look' ? 'Originalfoto' : r.variante ? 'Variante ' + r.variante.nr + ' von ' + VARIANTEN.length : FAMILIE[r.familie].name}</span></div><a class="knopf-haendler" target="_blank" rel="noopener nofollow">Bei ${D.haendler} ansehen ↗</a>`;
     $('h2', info).textContent = f.titel; $('.preis', info).href = f.url; $('.knopf-haendler', info).href = f.url;
   }
   info.append(neben);
+  if (r.variante && r.typ !== 'video') { const e = el('p', 'ebenen-zeile'); e.innerHTML = `<span class="mono">Raum-Variante ${r.variante.nr}</span> ${r.variante.text}. Alle Möbel stehen in jedem Raum am selben Platz.`; info.append(e); }
   const q = el('p', 'quelle'); q.innerHTML = `${r.typ === 'look' ? 'Raumfoto' : 'Bild'} und Preis: <a href="${r.typ === 'look' ? r.look.url : D.basis}" target="_blank" rel="noopener nofollow">${D.haendler}</a>, Stand ${(r.typ === 'look' && D.looksStand || D.stand).split('-').reverse().join('.')}. Test ohne Partner-Link.`; info.append(q);
   karte._fuell = () => fuelleRaum(b, true).then(maleNeben); if (r.typ === 'video') maleNeben();
   return karte;
@@ -210,7 +211,17 @@ function baueWisch() {
   w.addEventListener('scroll', markiere, { passive: true }); requestAnimationFrame(() => { const mitte = Math.floor(Z.haus.etagen.length / 2); w.scrollTop = mitte * w.clientHeight; markiere(); });
 }
 
+/* ---------- Prüfseite (?pruef=1): alle Freisteller je Kategorie mit Symmetrie-Wert (Maß für „frontal“) ---------- */
+function pruefe() {
+  const s = el('section', 'pruef'); document.body.append(s); $('#einstieg').hidden = true; const erg = (window.WC_PRUEF = []);
+  for (const kat of FOKUS.filter((k) => P[k])) {
+    const h = el('h2'); h.textContent = KAT[kat].name; const g = el('div', 'pruef-raster'); s.append(h, g);
+    P[kat].forEach((p, i) => { const f = el('figure'), img = el('img'), c = el('figcaption'); c.textContent = i + 1; f.append(img, c); g.append(f);
+      schneide(p, 260).then((b) => { img.src = b.url; const sym = b.sym == null ? null : Math.round(b.sym * 100); c.textContent = (i + 1) + (sym == null ? '' : ' · ' + sym); erg.push({ kat, i: i + 1, slug: p.slug, sym, ar: +(b.w / b.h).toFixed(2) }); }).catch(() => { c.textContent = (i + 1) + ' · Fehler'; erg.push({ kat, i: i + 1, slug: p.slug, fehler: true }); }); });
+  }
+}
 baueEinstieg();
+if (url.get('pruef')) pruefe();
 const startFokus = url.get('fokus'); if (startFokus && (startFokus === 'alle' || P[startFokus])) setzeFokus(startFokus);
 window.WC_APP = { Z, oeffne, setzeFokus };
 })();

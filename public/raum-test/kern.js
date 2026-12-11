@@ -52,16 +52,20 @@ function hsl([r, g, b]) { r /= 255; g /= 255; b /= 255; const mx = Math.max(r, g
 function ton(avg) { const [h, s, l] = hsl(avg); if (s < .14) return l > .6 ? 'hell' : l < .38 ? 'dunkel' : 'grau'; if (h >= 330 || h < 14) return 'rot'; if (h < 48) return s > .42 && l > .5 ? 'gelb' : l > .62 ? 'beige' : 'braun'; if (h < 70) return l > .62 ? 'beige' : 'gelb'; if (h < 170) return 'gruen'; if (h < 265) return 'blau'; return 'rot'; }
 const rgb = (c, f = 1) => 'rgb(' + c.map((v) => Math.max(0, Math.min(255, Math.round(v * f)))).join(',') + ')';
 const lum = (c) => (c[0] + c[1] + c[2]) / 3;
+const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 
 /* ---------- Stil-/Farbfamilien: Wand, Boden und passende Produkt-Töne je Raum ---------- */
 const WAND = { creme: [239, 233, 223], sand: [226, 214, 197], nebel: [221, 226, 219], puder: [233, 215, 205], weiss: [244, 241, 236], salbei: [163, 175, 151], wald: [86, 102, 83], terrakotta: [196, 141, 112], rose: [213, 178, 166], aubergine: [96, 70, 78], taupe: [174, 158, 141], nachtblau: [64, 76, 94], graublau: [143, 160, 172], ocker: [203, 168, 100] };
-const BODEN = { 'eiche-hell': [214, 188, 150], eiche: [190, 150, 104], nuss: [122, 86, 60], kalk: [221, 211, 196], beton: [178, 174, 167] };
+const BODEN = { 'eiche-hell': [214, 188, 150], eiche: [190, 150, 104], nuss: [122, 86, 60], kalk: [221, 211, 196], beton: [178, 174, 167], fischgrat: [198, 160, 114], 'fischgrat-nuss': [130, 94, 66], schach: [150, 145, 138], terrazzo: [222, 214, 202], stein: [206, 200, 190] };
+const WAND_NAME = { creme: 'Creme', sand: 'Sand', nebel: 'Nebelgrün', puder: 'Puder', weiss: 'Weiß', salbei: 'Salbei', wald: 'Waldgrün', terrakotta: 'Terrakotta', rose: 'Altrosa', aubergine: 'Aubergine', taupe: 'Taupe', nachtblau: 'Nachtblau', graublau: 'Graublau', ocker: 'Ocker' };
+const BODEN_NAME = { 'eiche-hell': 'Dielen Eiche hell', eiche: 'Dielen Eiche', nuss: 'Dielen Nussbaum', kalk: 'Dielen gekalkt', beton: 'Sichtbeton', fischgrat: 'Fischgrät Eiche', 'fischgrat-nuss': 'Fischgrät Nussbaum', schach: 'Schachbrett-Fliesen', terrazzo: 'Terrazzo', stein: 'Steinplatten' };
+const MUSTER_NAME = { glatt: 'gestrichen', putz: 'Kalkputz', streifen: 'Streifentapete', halb: 'halbhoch gestrichen', paneel: 'Wandpaneele', kassette: 'Stuckrahmen', lamellen: 'Holzlamellen', punkte: 'Punkttapete', bogen: 'Farbbogen' };
 const FAMILIE = {
-  natur: { name: 'Natur', wand: ['creme', 'sand', 'taupe', 'weiss'], boden: ['eiche-hell', 'eiche', 'kalk'], toene: ['hell', 'beige', 'braun', 'grau'] },
-  salbei: { name: 'Salbei', wand: ['salbei', 'wald', 'nebel'], boden: ['eiche', 'nuss', 'eiche-hell'], toene: ['hell', 'beige', 'braun', 'gruen'] },
-  terra: { name: 'Terrakotta', wand: ['terrakotta', 'puder', 'rose', 'aubergine'], boden: ['eiche', 'nuss', 'kalk'], toene: ['hell', 'beige', 'braun', 'rot'] },
-  nacht: { name: 'Blau & Grau', wand: ['nachtblau', 'graublau', 'weiss'], boden: ['nuss', 'beton', 'kalk'], toene: ['hell', 'grau', 'dunkel', 'blau', 'braun'] },
-  sonne: { name: 'Ocker', wand: ['ocker', 'creme', 'sand'], boden: ['eiche', 'eiche-hell', 'nuss'], toene: ['hell', 'beige', 'gelb', 'braun'] },
+  natur: { name: 'Natur', wand: ['creme', 'sand', 'taupe', 'weiss'], boden: ['eiche-hell', 'eiche', 'kalk', 'fischgrat', 'stein'], toene: ['hell', 'beige', 'braun', 'grau'] },
+  salbei: { name: 'Salbei', wand: ['salbei', 'wald', 'nebel'], boden: ['eiche', 'nuss', 'eiche-hell', 'fischgrat', 'terrazzo'], toene: ['hell', 'beige', 'braun', 'gruen'] },
+  terra: { name: 'Terrakotta', wand: ['terrakotta', 'puder', 'rose', 'aubergine'], boden: ['eiche', 'nuss', 'kalk', 'fischgrat-nuss', 'schach', 'terrazzo'], toene: ['hell', 'beige', 'braun', 'rot'] },
+  nacht: { name: 'Blau & Grau', wand: ['nachtblau', 'graublau', 'weiss'], boden: ['nuss', 'beton', 'kalk', 'stein', 'schach', 'fischgrat-nuss'], toene: ['hell', 'grau', 'dunkel', 'blau', 'braun'] },
+  sonne: { name: 'Ocker', wand: ['ocker', 'creme', 'sand'], boden: ['eiche', 'eiche-hell', 'nuss', 'fischgrat', 'terrazzo'], toene: ['hell', 'beige', 'gelb', 'braun'] },
 };
 const FAM_FUER = { gruen: ['salbei'], rot: ['terra'], blau: ['nacht'], gelb: ['sonne'], grau: ['nacht', 'natur'], dunkel: ['nacht', 'natur', 'terra'], hell: ['natur', 'salbei', 'terra', 'nacht', 'sonne'], beige: ['natur', 'salbei', 'terra', 'sonne'], braun: ['natur', 'salbei', 'terra', 'sonne'] };
 
@@ -107,7 +111,7 @@ async function freistellen(p, W) {
   const rand = []; for (let t = 0; t <= 10; t++) { const X = Math.round(1 + (w - 3) * t / 10), Y = Math.round(1 + (h - 3) * t / 10); rand.push([X, 1], [X, h - 2], [1, Y], [w - 2, Y]); }
   const med = (ch) => { const a = rand.map(([X, Y]) => d[(Y * w + X) * 4 + ch]).sort((a, b) => a - b); return a[a.length >> 1]; };
   const br = med(0), bg = med(1), bb = med(2), bl = (br + bg + bb) / 3;
-  let x0, y0, x1, y1;
+  let x0, y0, x1, y1, sym = null;
   if (modus === 'rect') { // Bilder: rechteckig ausschneiden (Zeilen-/Spaltenprofil)
     const col = new Float32Array(w), row = new Float32Array(h);
     for (let Y = 0; Y < h; Y++) for (let X = 0; X < w; X++) { const i = (Y * w + X) * 4; if (Math.max(Math.abs(d[i] - br), Math.abs(d[i + 1] - bg), Math.abs(d[i + 2] - bb)) > 16) { col[X]++; row[Y]++; } }
@@ -141,6 +145,8 @@ async function freistellen(p, W) {
     for (let q = 0; q < n; q++) { const i = q * 4; if (mark[q]) { d[i] = d[i + 1] = d[i + 2] = 22; d[i + 3] = Math.min(255, S[q] * 255 * .9); } else { const X = q % w, Y = (q / w) | 0; if (X < x0) x0 = X; if (X > x1) x1 = X; if (Y < y0) y0 = Y; if (Y > y1) y1 = Y; } }
     for (let Y = 1; Y < h - 1; Y++) for (let X = 1; X < w - 1; X++) { const q = Y * w + X; if (mark[q]) continue; let m = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) m += mark[q + dy * w + dx]; if (m > 0) d[q * 4 + 3] = Math.round(255 * Math.max(0, 1 - m / 7)); }
     if (x1 <= x0 || y1 <= y0) { x0 = 0; y0 = 0; x1 = w - 1; y1 = h - 1; }
+    // Wie frontal ist das Foto? Spiegel-Deckung der Silhouette (1 = perfekt symmetrisch)
+    { let inter = 0, uni = 0; const mitte = (x0 + x1) / 2; for (let Y = y0; Y <= y1; Y++) for (let X = x0; X <= mitte; X++) { const a = !mark[Y * w + X], b = !mark[Y * w + (x0 + x1 - X)]; if (a || b) uni++; if (a && b) inter++; } sym = uni ? inter / uni : 0; }
     x.putImageData(im, 0, 0);
   }
   // Zuschnitt: Bilder und Teppiche exakt, sonst mit Rand für den Schatten
@@ -154,7 +160,7 @@ async function freistellen(p, W) {
   ax.drawImage(c, cx0, cy0, cw, ch, 0, 0, cw, ch);
   const blob = await new Promise((r) => aus.toBlob(r, 'image/webp', .92));
   const url = blob ? URL.createObjectURL(blob) : aus.toDataURL();
-  return { url, w: aus.width, h: aus.height, bb: drehen ? [0, 0, 1, 1] : [(x0 - cx0) / cw, (y0 - cy0) / ch, (x1 - cx0 + 1) / cw, (y1 - cy0 + 1) / ch], orig: [x0 / w, y0 / h, (x1 + 1) / w, (y1 + 1) / h] };
+  return { url, sym, w: aus.width, h: aus.height, bb: drehen ? [0, 0, 1, 1] : [(x0 - cx0) / cw, (y0 - cy0) / ch, (x1 - cx0 + 1) / cw, (y1 - cy0 + 1) / ch], orig: [x0 / w, y0 / h, (x1 + 1) / w, (y1 + 1) / h] };
 }
 
 /* ---------- Texturen (einmal erzeugt) ---------- */
@@ -164,9 +170,18 @@ function textur(name) {
   const c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d'); const r = zufall(name.length * 7919 + name.charCodeAt(0));
   if (name === 'korn') { c.width = c.height = 192; const im = x.createImageData(192, 192); for (let i = 0; i < im.data.length; i += 4) { const v = 205 + r() * 50; im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = 255; } x.putImageData(im, 0, 0); }
   else if (name === 'beton') { const b = BODEN.beton; x.fillStyle = rgb(b); x.fillRect(0, 0, 512, 512); for (let i = 0; i < 900; i++) { const v = (r() - .5) * 22; x.fillStyle = `rgba(${v > 0 ? 255 : 0},${v > 0 ? 255 : 0},${v > 0 ? 255 : 0},${Math.abs(v) / 255})`; const s = 6 + r() * 60; x.beginPath(); x.ellipse(r() * 512, r() * 512, s, s * (.4 + r() * .6), r() * 3, 0, 7); x.fill(); } x.strokeStyle = 'rgba(0,0,0,.16)'; x.lineWidth = 1.5; x.strokeRect(.5, .5, 256, 512); x.strokeRect(256.5, .5, 256, 512); }
+  else if (name === 'putz') { c.width = c.height = 256; x.fillStyle = '#fff'; x.fillRect(0, 0, 256, 256); for (let i = 0; i < 260; i++) { const s = 14 + r() * 70; x.fillStyle = `rgba(0,0,0,${.012 + r() * .03})`; x.beginPath(); x.ellipse(r() * 256, r() * 256, s, s * (.3 + r() * .5), r() * 3, 0, 7); x.fill(); } }
+  else if (/^fischgrat/.test(name)) { const b = BODEN[name], cw = 64, h = 32, zuf = Array.from({ length: 8 }, () => Array.from({ length: 16 }, () => r()));
+    for (let i = 0; i < 8; i++) { const s = i % 2 ? 1 : -1, x0 = i * cw; x.save(); x.beginPath(); x.rect(x0, 0, cw, 512); x.clip();
+      for (let k = -4; k < 20; k++) { const y = k * h; x.fillStyle = rgb(b, .88 + zuf[i][((k % 16) + 16) % 16] * .24); x.beginPath(); x.moveTo(x0, y); x.lineTo(x0 + cw, y + s * cw); x.lineTo(x0 + cw, y + s * cw + h); x.lineTo(x0, y + h); x.closePath(); x.fill(); x.strokeStyle = 'rgba(0,0,0,.2)'; x.lineWidth = 1; x.stroke(); }
+      x.restore(); x.fillStyle = 'rgba(0,0,0,.18)'; x.fillRect(x0, 0, 1, 512); } }
+  else if (name === 'schach') { for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) { x.fillStyle = rgb((i + j) % 2 ? [236, 230, 218] : [66, 61, 57], .95 + r() * .1); x.fillRect(i * 64, j * 64, 64, 64); } x.fillStyle = 'rgba(120,112,102,.7)'; for (let i = 0; i < 8; i++) { x.fillRect(i * 64, 0, 1.5, 512); x.fillRect(0, i * 64, 512, 1.5); } }
+  else if (name === 'terrazzo') { x.fillStyle = rgb(BODEN.terrazzo); x.fillRect(0, 0, 512, 512); const pal = [[196, 141, 112], [120, 110, 100], [244, 240, 232], [163, 175, 151], [74, 70, 66], [203, 168, 100], [150, 140, 128]];
+    for (let i = 0; i < 1500; i++) { const cx = r() * 512, cy = r() * 512, s = 2 + r() * r() * 11, n = 4 + Math.floor(r() * 3), a0 = r() * 6; x.fillStyle = rgb(pal[Math.floor(r() * pal.length)]); x.beginPath(); for (let k = 0; k < n; k++) { const a = a0 + k / n * 6.283, d = s * (.6 + r() * .5); x.lineTo(cx + Math.cos(a) * d, cy + Math.sin(a) * d); } x.closePath(); x.fill(); } }
+  else if (name === 'stein') { for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { x.fillStyle = rgb(BODEN.stein, .95 + r() * .1); x.fillRect(i * 128, j * 128, 128, 128); } for (let i = 0; i < 500; i++) { const v = r() < .5; x.fillStyle = `rgba(${v ? 255 : 60},${v ? 255 : 54},${v ? 255 : 48},${.02 + r() * .035})`; const s = 8 + r() * 50; x.beginPath(); x.ellipse(r() * 512, r() * 512, s, s * (.2 + r() * .4), r() * 3, 0, 7); x.fill(); } x.fillStyle = 'rgba(90,84,76,.55)'; for (let i = 0; i < 4; i++) { x.fillRect(i * 128, 0, 1.5, 512); x.fillRect(0, i * 128, 512, 1.5); } }
   else { const b = BODEN[name] || BODEN.eiche; const B = 22; // Dielen laufen in die Tiefe
     for (let X = 0; X < 512; X += B) { let Y = -r() * 200; while (Y < 512) { const len = 150 + r() * 210, f = .9 + r() * .2; x.fillStyle = rgb(b, f); x.fillRect(X, Y, B, len); x.fillStyle = 'rgba(0,0,0,.2)'; x.fillRect(X, Y + len - 1, B, 1.2); for (let k = 0; k < 3; k++) { x.fillStyle = `rgba(${r() < .5 ? 0 : 255},${r() < .5 ? 0 : 255},${r() < .5 ? 0 : 200},${.03 + r() * .04})`; x.fillRect(X + r() * B, Y, 1 + r() * 2, len); } Y += len; } x.fillStyle = 'rgba(0,0,0,.22)'; x.fillRect(X, 0, 1, 512); x.fillStyle = 'rgba(255,255,255,.08)'; x.fillRect(X + 1, 0, 1, 512); } }
-  return (texLager[name] = c.toDataURL(name === 'korn' ? 'image/png' : 'image/jpeg', .85));
+  return (texLager[name] = c.toDataURL(name === 'korn' || name === 'putz' ? 'image/png' : 'image/jpeg', .85));
 }
 
 /* ---------- Raumvorlagen: Kamera + Slots je Fokus-Kategorie ---------- */
@@ -314,6 +329,103 @@ function baueRaum(r, rng, fokus, zieh) {
   return r;
 }
 
+/* ---------- Ebenen-Raum (NFT-Prinzip): EIN fester Raum, frontal. Jede Ebene hat ihren festen Platz,
+   gewechselt wird nur der Inhalt: Wand, Boden und das Produkt je Platz. ---------- */
+const E = { B: 1200, Wr: 4.8, wandAnteil: .74, auge: 1.25, D: 2.4 }; // Bühne 1200×800 px, Rückwand 4,8 m breit
+// Stapel von hinten nach vorn. x = Meter von links an der Rückwand, z = Meter Abstand von der vorderen Kante.
+const EBENEN = [
+  { kat: 'bilder', platz: 'Wand, mittig über dem Sofa', art: 'wand', x: 2.4, unten: 1.2, wmax: 1.35, hmax: .98, wziel: 1.0 },
+  { kat: 'teppiche', platz: 'Boden, mittig', art: 'teppich', x: 2.4, zc: 1.02, w: 2.7 },
+  { kat: 'stehleuchten', platz: 'links neben dem Sofa', art: 'boden', x: .5, z: 2.1, nachH: true, mass: (m) => ({ h: Math.max(1.35, Math.min(1.65, m.h || 1.55)) }) },
+  { kat: 'sofas', platz: 'Mitte, an der Wand', art: 'boden', x: 2.4, z: 1.5, mass: (m) => ({ w: Math.max(1.8, Math.min(2.4, (m.w || 2.4) * .88)) }) },
+  { kat: 'sessel', platz: 'rechts, leicht vorn', art: 'boden', x: 4.05, z: 1.32, mass: (m) => ({ w: Math.min(.95, m.w || .92) }) },
+  { kat: 'couchtische', platz: 'vorn, mittig', art: 'boden', x: 2.4, z: .42, mass: (m) => ({ w: Math.max(.8, Math.min(1.1, m.w || 1)) }) },
+];
+const MUSTER = ['glatt', 'glatt', 'glatt', 'putz', 'streifen', 'halb', 'paneel', 'kassette', 'lamellen', 'punkte', 'bogen'];
+// 50 Raum-Varianten = feste Liste aus Wandfarbe × Wandart × Boden (immer dieselbe Reihenfolge)
+const VARIANTEN = (() => {
+  const rng = zufall(5050), out = [], da = new Set(), fams = Object.keys(FAMILIE); let i = 0, wache = 0;
+  while (out.length < 50 && wache++ < 6000) {
+    const familie = fams[i % fams.length], F = FAMILIE[familie], wand = wahl(F.wand, rng), muster = wahl(MUSTER, rng), boden = wahl(F.boden, rng), hell = lum(WAND[wand]) > 205;
+    if (da.has(wand + muster) || da.has(wand + boden + muster[0])) continue;
+    if (Math.abs(lum(WAND[wand]) - lum(BODEN[boden])) < 14) continue;
+    if (hell && (muster === 'bogen' || muster === 'halb')) continue;
+    da.add(wand + muster); da.add(wand + boden + muster[0]);
+    const holz = BODEN[lum(BODEN[boden]) < 150 ? 'eiche' : 'nuss'], c = WAND[wand];
+    out.push({ nr: out.length + 1, familie, wand, muster, boden, hinter: muster === 'paneel' ? (hell ? mix(c, [0, 0, 0], .1) : [241, 237, 230]) : muster === 'lamellen' ? holz : c, holz,
+      text: WAND_NAME[wand] + ', ' + MUSTER_NAME[muster] + ' · ' + BODEN_NAME[boden] }); i++;
+  }
+  return out;
+})();
+
+function kameraE(r) {
+  const W = E.B, H = HM * U, ub = W / E.Wr, wandH = H * E.wandAnteil, Yh = wandH - E.auge * ub, sv = (H - Yh) / (E.auge * ub), Dm = E.D, d = Dm / (sv - 1);
+  const sN = (z) => (d + Dm) / (d + z); // 1 an der Rückwand, größer nach vorn
+  return { Wm: E.Wr, Dm, W, H, ub, wandH, hm: wandH / ub, k: ub / U, s: (z) => ub * sN(z) / U, X: (x, z) => W / 2 + (x - E.Wr / 2) * ub * sN(z), Y: (y, z) => Yh - (y - E.auge) * ub * sN(z) };
+}
+
+/* Haus aus lauter gleichen Räumen: Raster mit dünnen Wänden. Jeder Raum zeigt ein anderes Fokus-Produkt. */
+function wuerfleEbenen(fokus, seed, opt = {}) {
+  const rng = zufall(seed), S = stapel(fokus, rng), sp = opt.spalten || 4, wand = opt.wand || 0;
+  const n = fokus === 'alle' ? 23 : P[fokus].length, et = Math.max(3, Math.min(6, Math.ceil((n + 1) / sp)));
+  const frei = misch(VARIANTEN, rng), video = opt.video === false ? -1 : Math.floor(rng() * et * sp);
+  const etagen = []; let nr = 0, f = 0;
+  for (let e = 0; e < et; e++) { const reihe = []; for (let s = 0; s < sp; s++, nr++) {
+    const r = { Wm: E.B / U, etage: et - e, nr: s + 1, id: 'e' + nr };
+    if (nr === video) baueEbene(r, rng, null, S, frei); else { const kat = S.fokusKats[f++ % S.fokusKats.length]; baueEbene(r, rng, S.naechsterFokus(kat), S, frei); }
+    reihe.push(r); } etagen.push(reihe); }
+  return { fokus, seed, etagen, breite: sp * E.B / U + (sp - 1) * wand, ebenen: true, raumB: E.B };
+}
+
+function baueEbene(r, rng, fokus, S, frei) {
+  r.Dm = E.D; r.teile = []; r.licht = 'tag';
+  const nimm = (passt) => { let i = frei.findIndex(passt); if (i < 0) { const alle = VARIANTEN.filter(passt); return alle.length ? wahl(alle, rng) : wahl(VARIANTEN, rng); } return frei.splice(i, 1)[0]; };
+  if (!fokus) { // Video-Zelle: derselbe Raum, statt Möbeln hängt das Video an der Wand
+    const v = nimm((q) => lum(WAND[q.wand]) < 150); r.typ = 'video'; r.variante = v; r.familie = v.familie; r.wand = v.wand; r.boden = v.boden;
+    r.imVideo = misch(['sofas', 'teppiche', 'bilder', 'stehleuchten'].filter((k) => P[k]), rng).slice(0, 3).map((k) => wahl(P[k], rng)); return r;
+  }
+  const fams = FAM_FUER[fokus.ton] || ['natur'], liegt = fokus.kat === 'teppiche' || fokus.kat === 'couchtische';
+  const kontrast = (q) => fokus.kat === 'bilder' || Math.abs(lum(liegt ? BODEN[q.boden] : q.hinter) - lum(fokus.avg)) > (liegt ? 30 : 38);
+  let v = frei.find((q) => fams.includes(q.familie) && kontrast(q)); if (v) frei.splice(frei.indexOf(v), 1); else v = nimm((q) => fams.includes(q.familie));
+  r.typ = 'ebene'; r.fokus = fokus; r.variante = v; r.familie = v.familie; r.wand = v.wand; r.boden = v.boden; r.vorlage = 'Raum-Variante ' + v.nr;
+  for (const e of EBENEN) {
+    const ist = e.kat === fokus.kat, p = ist ? fokus : S.zieh(e.kat, r); if (!p) continue;
+    const t = Object.assign({ p, rolle: ist ? 'fokus' : 'neben' }, e, e.mass ? e.mass(mass(p)) : (e.art === 'wand' ? mass(p) : {})); delete t.mass; delete t.platz;
+    r.teile.push(t);
+  }
+  return r;
+}
+
+/* Ebene 0 = Wand, Ebene 1 = Boden. Reines CSS und kleine Texturen; später gegen Fotos (Platten) tauschbar. */
+function zeichneEbene(r) {
+  const K = kameraE(r), { W, H, ub, wandH } = K, v = r.variante, c = WAND[v.wand], hell = mix(c, [247, 243, 236], .8), m = (x) => x * ub;
+  const buehne = el('div', 'buehne ebene', `width:${W}px;height:${H}px`); buehne._raum = r; buehne._K = K;
+  const wand = el('div', 'e-wand', `height:${wandH}px;background:${rgb(c)}`), kind = (cls, css) => { const k = el('div', cls, css); wand.append(k); return k; };
+  if (v.muster === 'putz') kind('e-putz', `inset:0;background-image:url(${textur('putz')})`);
+  else if (v.muster === 'streifen') wand.style.background = `repeating-linear-gradient(90deg,${rgb(c)} 0 ${m(.16)}px,${rgb(c, lum(c) > 150 ? .93 : 1.12)} ${m(.16)}px ${m(.32)}px)`;
+  else if (v.muster === 'punkte') { const p = m(.2), f = rgb(c, lum(c) > 150 ? .88 : 1.22); wand.style.background = `radial-gradient(circle,${f} 0 ${p * .09}px,transparent ${p * .11}px) 0 0/${p}px ${p}px,radial-gradient(circle,${f} 0 ${p * .09}px,transparent ${p * .11}px) ${p / 2}px ${p / 2}px/${p}px ${p}px,${rgb(c)}`; }
+  else if (v.muster === 'halb') { const y = wandH - m(1.12); wand.style.background = `linear-gradient(${rgb(hell)} 0 ${y}px,${rgb(c)} ${y}px 100%)`; kind('e-leiste', `left:0;right:0;top:${y - 5}px;height:10px;background:${rgb(c, 1.08)}`); }
+  else if (v.muster === 'bogen') { wand.style.background = rgb(hell); const bw = m(2.9), bh = m(2.08); kind('', `left:${(W - bw) / 2}px;top:${wandH - bh}px;width:${bw}px;height:${bh}px;border-radius:${bw / 2}px ${bw / 2}px 0 0;background:${rgb(c)}`); }
+  else if (v.muster === 'paneel' || v.muster === 'lamellen') {
+    const h = m(v.muster === 'paneel' ? 1.02 : 1.14), y = wandH - h;
+    if (v.muster === 'paneel') { const n = 8, bw = W / n, p = kind('', `left:0;right:0;top:${y}px;height:${h}px;background:${rgb(v.hinter)}`); for (let i = 0; i < n; i++) p.append(el('div', 'e-feld', `left:${i * bw + 16}px;top:26px;width:${bw - 32}px;height:${h - 26 - m(.09) - 22}px`)); }
+    else kind('', `left:0;right:0;top:${y}px;height:${h}px;background:repeating-linear-gradient(90deg,${rgb(v.holz, 1.04)} 0 14px,${rgb(v.holz, .92)} 14px 17px,${rgb(v.holz, .3)} 17px 24px)`);
+    kind('e-leiste', `left:0;right:0;top:${y - 8}px;height:12px;background:${v.muster === 'paneel' ? rgb(v.hinter, 1.03) : rgb(v.holz, .82)}`);
+  }
+  else if (v.muster === 'kassette') { const n = 3, rand = m(.22), bw = (W - rand * (n + 1)) / n; for (let i = 0; i < n; i++) { const x = rand + i * (bw + rand); kind('e-rahmen', `left:${x}px;top:${m(.2)}px;width:${bw}px;height:${wandH - m(1.32)}px`); kind('e-rahmen', `left:${x}px;top:${wandH - m(.98)}px;width:${bw}px;height:${m(.72)}px`); } }
+  // Boden: Textur perspektivisch auf den Streifen unter der Wand
+  const TP = 128, bw = K.Wm * TP, bh = K.Dm * TP;
+  const boden = el('div', 'boden', `width:${bw}px;height:${bh}px;background-image:url(${textur(v.boden)});transform:${viereck(bw, bh, [[K.X(0, K.Dm), wandH], [K.X(K.Wm, K.Dm), wandH], [K.X(K.Wm, 0), H], [K.X(0, 0), H]])}`);
+  const sh = m(.09);
+  buehne.append(wand, el('div', 'e-licht', `height:${wandH}px`), boden, el('div', 'e-bodenlicht', `top:${wandH}px`), el('div', 'e-sockel', `top:${wandH - sh}px;height:${sh}px`));
+  const lage = el('div', 'lage'); buehne.append(lage); buehne._lage = lage;
+  const glut = el('div', 'lage glut'); buehne.append(glut); buehne._glut = glut;
+  buehne.append(el('div', 'korn', `background-image:url(${textur('korn')})`));
+  const punkte = el('div', 'lage punkte'); buehne.append(punkte); buehne._punkte = punkte;
+  if (r.typ === 'video') zeichneVideo(buehne, r, K);
+  return buehne;
+}
+
 /* ---------- Geometrie ---------- */
 function kamera(r) {
   const Wm = r.Wm, Dm = r.Dm, e = r.e, k = r.k, d = k * Dm / (1 - k), Ye = (HM - e) * U, W = Wm * U, H = HM * U;
@@ -333,6 +445,7 @@ const poly = (pts) => 'polygon(' + pts.map((p) => p[0].toFixed(1) + 'px ' + p[1]
 /* ---------- Raum zeichnen: Ebene 0 = leerer Raum (Wand, Boden, Licht), darüber die Slot-Ebenen ---------- */
 function zeichneRaum(r) {
   if (r.typ === 'look') return zeichneLook(r);
+  if (r.variante) return zeichneEbene(r);
   const K = kamera(r), { W, H } = K, D = r.Dm, Wm = r.Wm;
   const buehne = el('div', 'buehne' + (r.licht === 'abend' ? ' abend' : ''), `width:${W}px;height:${H}px`);
   buehne._raum = r; buehne._K = K;
@@ -395,7 +508,7 @@ function zeichneLook(r) {
 }
 
 function zeichneVideo(buehne, r, K) {
-  const h = 560, w = h * 9 / 16, l = (K.W - w) / 2, t = 96;
+  const h = K.wandH ? K.wandH * .84 : 560, w = h * 9 / 16, l = (K.W - w) / 2, t = K.wandH ? K.wandH * .06 : 96;
   const v = el('div', 'video', `left:${l}px;top:${t}px;width:${w}px;height:${h}px`);
   v.innerHTML = '<div class="video-play"></div><div class="video-text">Platz für dein<br>UGC-Video</div>';
   buehne._lage.append(v); buehne.classList.add('fertig');
@@ -427,12 +540,13 @@ function fuelleRaum(buehne, gross) {
       } else {
         let z = t.z, fy, fx;
         if (t.art === 'auf') { const a = t.auf; if (!a || !a.box) { t.box = null; return; } z = a.z - .02; fx = a.box.l + a.box.w * (.5 + (t.rel || 0)); fy = a.box.t + a.box.h * (a.kat === 'sideboards' ? .07 : .11); }
-        else if (t.art === 'decke') { fx = K.X(t.x, z); fy = K.Y(HM, z); }
+        else if (t.art === 'decke') { fx = K.X(t.x, z); fy = K.Y(K.hm || HM, z); }
         else { fx = K.X(t.x, z); fy = K.Y(0, z); }
         const sc = K.s(z) * U, bbw = (b.bb[2] - b.bb[0]) * b.w, bbh = (b.bb[3] - b.bb[1]) * b.h;
         let f = t.nachH ? t.h * sc / bbh : t.w * sc / bbw;
         if (t.art === 'boden' && !t.nachH && bbh * f > 1.25 * sc) f = 1.25 * sc / bbh; // Höhe begrenzen
         const iw = b.w * f, ih = b.h * f, bw = bbw * f, bh = bbh * f;
+        if (r.variante && t.art === 'boden') fx = Math.max(bw / 2 + 12, Math.min(K.W - bw / 2 - 12, fx)); // im Ebenen-Raum bleibt alles im Bild
         if (t.art === 'decke') { // hängt: Kabel bis zur Decke
           const haengt = b.orig[1] < .06, ab = haengt ? 0 : .5 * sc; box = { l: fx - bw / 2, t: fy + ab, w: bw, h: bh };
           if (haengt) { const maxH = 1.15 * sc; if (bh > maxH) { const g = maxH / bh; box.w *= g; box.h *= g; box.l = fx - box.w / 2; f *= g; } }
@@ -449,6 +563,7 @@ function fuelleRaum(buehne, gross) {
     });
     const neu = [...frag.querySelectorAll('img')];
     buehne._lage.append(frag); buehne._glut.append(glut); setzePunkte(buehne, r);
+    if (r.variante && r.fokusBox) { const b = r.fokusBox; buehne._punkte.append(el('div', 'fokus-marke', `left:${b.teppich ? b.l + b.w * .2 : b.l + b.w / 2}px;top:${b.teppich ? b.t + b.h * .7 : b.t + b.h * .3}px`)); }
     return Promise.all(neu.map((i) => (i.decode ? i.decode().catch(() => {}) : 0))).then(() => { buehne.classList.add('fertig'); });
   }));
 }
@@ -458,5 +573,5 @@ function setzePunkte(buehne, r) {
   (r.punkte || []).forEach((pt, i) => { const b = el('button', 'punkt', `left:${pt.x}px;top:${pt.y}px`); b.type = 'button'; b.dataset.i = i; b.setAttribute('aria-label', nameVon(pt.p) + ': ' + pt.p.titel); buehne._punkte.append(b); });
 }
 
-window.WC = { D, KAT, FOKUS, P, ALLE, LOOKS, nameVon, VORLAGE, FAMILIE, WAND, HM, U, zufall, wuerfle, wuerfleLooks, zeichneRaum, fuelleRaum, schneide, el, rgb };
+window.WC = { D, KAT, FOKUS, P, ALLE, LOOKS, nameVon, VORLAGE, FAMILIE, WAND, HM, U, E, EBENEN, VARIANTEN, zufall, wuerfle, wuerfleLooks, wuerfleEbenen, zeichneRaum, fuelleRaum, schneide, el, rgb };
 })();
