@@ -177,7 +177,7 @@ function baueKarte(r, opt = {}) {
     $('h2', info).textContent = f.titel; $('.preis', info).href = f.url; $('.knopf-haendler', info).href = f.url;
   }
   info.append(neben);
-  const q = el('p', 'quelle'); q.innerHTML = `${r.typ === 'look' ? 'Raumfoto' : 'Bild'} und Preis: <a href="${r.typ === 'look' ? r.look.url : D.basis}" target="_blank" rel="noopener nofollow">${D.haendler}</a>, Stand ${D.stand.split('-').reverse().join('.')}. Test ohne Partner-Link.`; info.append(q);
+  const q = el('p', 'quelle'); q.innerHTML = `${r.typ === 'look' ? 'Raumfoto' : 'Bild'} und Preis: <a href="${r.typ === 'look' ? r.look.url : D.basis}" target="_blank" rel="noopener nofollow">${D.haendler}</a>, Stand ${(r.typ === 'look' && D.looksStand || D.stand).split('-').reverse().join('.')}. Test ohne Partner-Link.`; info.append(q);
   karte._fuell = () => fuelleRaum(b, true).then(maleNeben); if (r.typ === 'video') maleNeben();
   return karte;
 }
