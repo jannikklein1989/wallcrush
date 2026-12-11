@@ -172,3 +172,5 @@ body.wisch-an .mini, body.wisch-an .zoomknopf { display:none; }
 .code-form p { margin:0; font-size:15px; }
 .code-form input { min-height:46px; padding:0 12px; border:1.5px solid var(--tinte); border-radius:6px; background:var(--weiss); font:inherit; font-size:16px; }
 .code-fehler { color:#b3261e; }
+.buehne .punkte { transition:opacity .4s; }
+.buehne:not(.fertig):not(.look) .punkte { opacity:0; }

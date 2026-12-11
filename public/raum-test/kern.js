@@ -272,7 +272,7 @@ function baueRaum(r, rng, fokus, zieh) {
       break; }
     case 'bilder': {
       const sb = slot('sideboards', { x: m, z: D - .22 }); if (sb) sb.w = Math.min(sb.w, W - .9);
-      slot('bilder', { art: 'wand', x: m, yc: 1.6, wmax: 1.25, hmax: 1.2, wziel: 1.15 }, true);
+      slot('bilder', { art: 'wand', x: m, yc: 1.6, unten: 1.06, wmax: 1.25, hmax: 1.14, wziel: 1.1 }, true);
       deko(sb, -.3); if (rng() < .7) slot(rng() < .5 ? 'vasen' : 'tischleuchten', { art: 'auf', auf: sb, rel: .3, nachH: true });
       slot('teppiche', { art: 'teppich', x: m, zc: 1.25, w: Math.min(2.1, W - .5) });
       if (rng() < .55) slot('sessel', { x: m - seite * (W / 2 - .6), z: 1.55, w: .88 });
@@ -383,7 +383,7 @@ function zeichneVideo(buehne, r, K) {
   const h = 560, w = h * 9 / 16, l = (K.W - w) / 2, t = 96;
   const v = el('div', 'video', `left:${l}px;top:${t}px;width:${w}px;height:${h}px`);
   v.innerHTML = '<div class="video-play"></div><div class="video-text">Platz für dein<br>UGC-Video</div>';
-  buehne._lage.append(v);
+  buehne._lage.append(v); buehne.classList.add('fertig');
   r.punkte = r.imVideo.map((p, i) => ({ p, kat: p.kat, x: l + w * [.3, .68, .45][i], y: t + h * [.62, .34, .8][i] }));
   setzePunkte(buehne, r);
 }
@@ -402,7 +402,7 @@ function fuelleRaum(buehne, gross) {
       let box, zi = 50;
       if (t.art === 'wand') { // Rückwand: frontal, Größe auf Slot begrenzt
         const sc = K.k * U, ar = b.h / b.w; let w = t.rolle === 'fokus' ? t.wziel : Math.min(t.w || t.wziel, t.wziel * 1.15); w = Math.max(w, t.wziel * .7); w = Math.min(w, t.wmax); let h = w * ar; if (h > t.hmax) { h = t.hmax; w = h / ar; }
-        const pw = w * sc, ph = h * sc, cx = K.X(t.x, r.Dm), cy = K.Y(t.yc, r.Dm);
+        const pw = w * sc, ph = h * sc, cx = K.X(t.x, r.Dm), cy = K.Y(t.unten != null ? t.unten + h / 2 : t.yc, r.Dm);
         box = { l: cx - pw / 2, t: cy - ph / 2, w: pw, h: ph }; img.style.cssText = `left:${box.l}px;top:${box.t}px;width:${pw}px;height:${ph}px`; img.classList.add('haengt'); zi = 10;
       } else if (t.art === 'teppich') { // liegt auf dem Boden: perspektivisch verzerrt
         const tiefe = Math.min(t.w * b.h / b.w, r.Dm - .5), z1 = Math.min(r.Dm - .12, t.zc + tiefe / 2), z2 = Math.max(.12, t.zc - tiefe / 2), xa = t.x - t.w / 2, xb = t.x + t.w / 2;
@@ -432,8 +432,9 @@ function fuelleRaum(buehne, gross) {
       if (t.rolle === 'fokus') r.fokusBox = box;
       else if (!t.stumm) r.punkte.push({ p: t.p, kat: t.kat, teil: t, x: box.teppich ? box.l + box.w * .2 : box.l + box.w / 2, y: box.teppich ? box.t + box.h * .7 : box.t + box.h * (t.art === 'decke' ? .75 : .45) });
     });
+    const neu = [...frag.querySelectorAll('img')];
     buehne._lage.append(frag); buehne._glut.append(glut); setzePunkte(buehne, r);
-    requestAnimationFrame(() => buehne.classList.add('fertig'));
+    return Promise.all(neu.map((i) => (i.decode ? i.decode().catch(() => {}) : 0))).then(() => { buehne.classList.add('fertig'); });
   }));
 }
 
