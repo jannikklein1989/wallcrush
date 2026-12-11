@@ -3,6 +3,7 @@
 (() => {
 'use strict';
 const D = window.WW_DATEN || { zeilen: [], cdn: '', basis: '', haendler: 'Westwing', stand: '' };
+const PFAD = window.WC_PFAD || ''; // andere Seiten (z. B. /konzepte/) benutzen den Kern mit und geben den Weg zu den Raumbildern vor
 
 /* ---------- Kategorien ---------- */
 const KAT = {
@@ -447,8 +448,8 @@ function zeichneEbene(r) {
   }
   else if (v.muster === 'kassette') { const n = 3, rand = m(.22), bw = (W - rand * (n + 1)) / n; for (let i = 0; i < n; i++) { const x = rand + i * (bw + rand); kind('e-rahmen', `left:${x}px;top:${m(.2)}px;width:${bw}px;height:${wandH - m(1.32)}px`); kind('e-rahmen', `left:${x}px;top:${wandH - m(.98)}px;width:${bw}px;height:${m(.72)}px`); } }
   // Boden: Textur perspektivisch auf den Streifen unter der Wand
-  const boden = el('div', 'e-boden', `top:${wandH}px;height:${H - wandH}px;background-image:url(${f ? 'raeume/boden-' + f.datei + '.webp' : bodenBild(v.boden, K)})`);
-  if (f) { kind('e-fotolicht', `inset:0;background-image:url(raeume/wandlicht-${f.datei}.webp)`); buehne.append(wand, boden); }
+  const boden = el('div', 'e-boden', `top:${wandH}px;height:${H - wandH}px;background-image:url(${f ? PFAD + 'raeume/boden-' + f.datei + '.webp' : bodenBild(v.boden, K)})`);
+  if (f) { kind('e-fotolicht', `inset:0;background-image:url(${PFAD}raeume/wandlicht-${f.datei}.webp)`); buehne.append(wand, boden); }
   else { const sh = m(.09); buehne.append(wand, el('div', 'e-licht', `height:${wandH}px`), boden, el('div', 'e-bodenlicht', `top:${wandH}px`), el('div', 'e-sockel', `top:${wandH - sh}px;height:${sh}px`)); }
   const lage = el('div', 'lage'); buehne.append(lage); buehne._lage = lage;
   const glut = el('div', 'lage glut'); buehne.append(glut); buehne._glut = glut;
@@ -553,7 +554,7 @@ function fuelleRaum(buehne, gross) {
   if (buehne._voll) return buehne._voll;
   const r = buehne._raum, K = buehne._K; if (r.typ === 'video') return (buehne._voll = Promise.resolve());
   if (r.typ === 'look') { buehne._img.onload = () => buehne.classList.add('fertig'); buehne._img.src = r.look.bild + '?w=' + (gross ? 1100 : 600) + '&fm=webp&q=74'; return (buehne._voll = Promise.resolve()); }
-  const aufl = (t) => (t.rolle === 'fokus' ? (gross ? 640 : 400) : (gross ? 400 : 260));
+  const aufl = (t) => r.aufl || (t.rolle === 'fokus' ? (gross ? 640 : 400) : (gross ? 400 : 260));
   return (buehne._voll = Promise.all(r.teile.map((t) => schneide(t.p, aufl(t)).catch(() => null))).then(async (bilder) => {
     const lieg = await Promise.all(r.teile.map((t, i) => { const b = bilder[i]; if (!r.variante || t.art !== 'teppich' || !b) return null; const tiefe = Math.min(t.w * b.h / b.w, r.Dm - .5); return liegend(b, K, t.x - t.w / 2, t.x + t.w / 2, Math.min(r.Dm - .12, t.zc + tiefe / 2), Math.max(.12, t.zc - tiefe / 2)).catch(() => null); }));
     const frag = document.createDocumentFragment(), glut = document.createDocumentFragment(); r.punkte = [];
@@ -608,5 +609,5 @@ function setzePunkte(buehne, r) {
   (r.punkte || []).forEach((pt, i) => { const b = el('button', 'punkt', `left:${pt.x}px;top:${pt.y}px`); b.type = 'button'; b.dataset.i = i; b.setAttribute('aria-label', nameVon(pt.p) + ': ' + pt.p.titel); buehne._punkte.append(b); });
 }
 
-window.WC = { D, KAT, FOKUS, P, ALLE, LOOKS, nameVon, VORLAGE, FAMILIE, WAND, HM, U, E, EBENEN, VARIANTEN, VARIANTEN_FOTO, FOTO, zufall, wuerfle, wuerfleLooks, wuerfleEbenen, zeichneRaum, fuelleRaum, schneide, el, rgb };
+window.WC = { D, KAT, FOKUS, P, ALLE, LOOKS, nameVon, VORLAGE, FAMILIE, FAM_FUER, WAND, WAND_NAME, BODEN, MUSTER_NAME, HM, U, E, EBENEN, VARIANTEN, VARIANTEN_FOTO, FOTO, zufall, misch, wuerfle, wuerfleLooks, wuerfleEbenen, zeichneRaum, zeichneEbene, kameraE, fuelleRaum, schneide, mass, hsl, lum, mix, el, rgb };
 })();

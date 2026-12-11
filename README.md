@@ -57,3 +57,11 @@ Keine Suche, keine Filter, keine Preise, kein KI-Generator / Warteliste. AR („
 
 - Impressum und Datenschutz sind Platzhalter (gelb markiert).
 - Vercel Hobby ist nur für nicht-kommerzielle Nutzung. Vor dem Livegang mit Affiliate-Links: Vercel Pro oder Umzug (statischer Export in `out/`).
+
+## Konzept-Vergleich Westwing (`public/konzepte/`, erster Vorschlag, nur Vorschau)
+
+Vier klickbare Konzepte für das ganze Westwing-Sortiment, nebeneinander als Handy-Rahmen: `index.html` (Vergleich und Einschätzung), `kombi.html` (Kombi-Wand), `haus.html` (Das Haus), `kompass.html` (Farb-Kompass), `stapel.html` (Lieblings-Stapel). Reines HTML/JS ohne Build, gemeinsame Basis in `basis.js` und `basis.css`, Raum-Ebenen aus `public/raum-test/kern.js`.
+
+- Daten liegen nur verschlüsselt im Repo (`daten.enc`, AES-256-GCM). Der Code steht im Link (`#k=…`), nicht im Repo.
+- Neu packen: `RAUM_TEST_KEY=<Code> node scripts/konzepte-daten.mjs` (braucht `data/raum-test/westwing.psv` und `westwing-farben.psv`, beide gitignored).
+- Keine Partner-Links, Bilder werden nur von Westwing verlinkt. Live erst mit Feed und Freigabe.

@@ -1,0 +1,117 @@
+/* Wallcrush · Konzept-Vergleich · gemeinsame Gestaltung nach DESIGN.md (wand, papier, tinte, marke, aktion) */
+:root { --wand:#e9e5de; --papier:#f4f1ec; --weiss:#fbfaf7; --tinte:#161514; --tinte2:#5c5852; --linie:#cfc8bc; --marke:#e6177a; --aktion:#d9126f;
+  --schrift:'Bricolage Grotesque',system-ui,sans-serif; --mono:'IBM Plex Mono',ui-monospace,monospace; --oben:env(safe-area-inset-top,0px); --unten:env(safe-area-inset-bottom,0px); }
+* { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+html,body { margin:0; height:100%; overflow:hidden; background:var(--wand); color:var(--tinte); font-family:var(--schrift); -webkit-font-smoothing:antialiased; overscroll-behavior:none; }
+button { font:inherit; color:inherit; cursor:pointer; }
+[hidden] { display:none !important; }
+.mono { font-family:var(--mono); font-size:11px; letter-spacing:.06em; text-transform:uppercase; color:var(--tinte2); }
+:focus-visible { outline:3px solid #1f5fd1; outline-offset:2px; }
+
+/* ---------- Kopf ---------- */
+.kopf { position:fixed; inset:0 0 auto 0; z-index:30; display:flex; align-items:center; gap:8px; padding:calc(var(--oben) + 8px) 12px 14px; background:linear-gradient(var(--wand) 62%,rgba(233,229,222,0)); pointer-events:none; }
+.kopf > * { pointer-events:auto; }
+.logo { font-weight:800; font-size:20px; letter-spacing:-.03em; color:var(--marke); }
+.marke-k { font-family:var(--mono); font-size:10px; text-transform:uppercase; letter-spacing:.08em; border:1px solid var(--tinte); padding:2px 6px; border-radius:2px; white-space:nowrap; }
+.kopf .frei-platz { flex:1; }
+.rund { width:40px; height:40px; flex:none; border-radius:50%; border:1.5px solid #8d867b; background:var(--papier); display:grid; place-items:center; padding:0; }
+.rund:active { transform:scale(.94); }
+.rund svg { width:20px; height:20px; }
+
+/* ---------- Fläche zum Ziehen ---------- */
+.flaeche { position:fixed; inset:0; overflow:hidden; touch-action:none; cursor:grab; user-select:none; -webkit-user-select:none; }
+.flaeche.zieht { cursor:grabbing; }
+.welt { position:absolute; left:0; top:0; transform-origin:0 0; }
+.flaeche.zieht .welt { will-change:transform; }
+
+/* ---------- Kachel mit Freisteller ---------- */
+.kachel { position:absolute; left:0; top:0; padding:0; border:0; background:none; display:block; }
+.frei { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; opacity:0; transition:opacity .45s; pointer-events:none; -webkit-user-drag:none; }
+.frei.da { opacity:1; }
+.ohne-bild { border-radius:6px; display:grid; place-items:center; font-family:var(--mono); font-size:9px; text-transform:uppercase; letter-spacing:.05em; color:rgba(255,255,255,.9); text-shadow:0 1px 2px rgba(0,0,0,.5); text-align:center; }
+
+/* ---------- Hinweis-Blase, Toast ---------- */
+.hinweis { position:fixed; left:50%; z-index:40; transform:translateX(-50%); max-width:calc(100% - 28px); width:max-content; padding:10px 14px; border-radius:22px; background:var(--tinte); color:var(--papier); font-size:14px; font-weight:600; line-height:1.25; text-align:center; box-shadow:0 6px 20px rgba(0,0,0,.25); transition:opacity .4s, transform .4s; }
+.hinweis.weg { opacity:0; transform:translate(-50%,8px); pointer-events:none; }
+.toast { position:fixed; left:50%; bottom:calc(var(--unten) + var(--fuss,96px) + 12px); z-index:90; transform:translateX(-50%); max-width:calc(100% - 28px); width:max-content; padding:9px 14px; border-radius:20px; background:rgba(22,21,20,.94); color:#fff; font-size:13px; font-weight:600; text-align:center; animation:toast-ein .25s ease-out; pointer-events:none; }
+@keyframes toast-ein { from { opacity:0; transform:translate(-50%,8px); } }
+
+/* ---------- Blatt (von unten) ---------- */
+.blatt-hg { position:fixed; inset:0; z-index:60; background:rgba(22,21,20,.42); animation:hg-ein .25s; }
+@keyframes hg-ein { from { opacity:0; } }
+.blatt { position:fixed; left:0; right:0; bottom:0; z-index:61; max-height:calc(100% - var(--oben) - 28px); overflow-y:auto; overscroll-behavior:contain; background:var(--weiss); border-radius:18px 18px 0 0; padding:10px 16px calc(var(--unten) + 20px); box-shadow:0 -10px 40px rgba(0,0,0,.25); animation:blatt-ein .3s cubic-bezier(.2,.8,.2,1); }
+.blatt.voll { top:0; max-height:none; border-radius:0; padding-top:calc(var(--oben) + 10px); }
+@keyframes blatt-ein { from { transform:translateY(40%); opacity:0; } }
+.blatt-griff { width:40px; height:4px; border-radius:2px; background:var(--linie); margin:0 auto 8px; }
+.blatt-zu { position:sticky; float:right; top:0; z-index:3; width:40px; height:40px; margin:-2px -6px 0 8px; border-radius:50%; border:0; background:var(--papier); font-size:22px; line-height:1; }
+.blatt h2 { margin:2px 0 6px; font-size:21px; line-height:1.15; font-weight:600; letter-spacing:-.01em; }
+.blatt h3 { margin:18px 0 8px; font-size:15px; font-weight:800; }
+.p-bild { position:relative; height:190px; margin:0 0 10px; border-radius:10px; background:var(--papier); }
+.p-bild .frei { inset:10px; width:calc(100% - 20px); height:calc(100% - 20px); }
+.preisreihe { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 10px; margin-bottom:10px; }
+.preis { font-size:22px; font-weight:800; white-space:nowrap; }
+.preisreihe s { color:var(--tinte2); font-size:15px; }
+.merkmale { display:flex; flex-wrap:wrap; gap:6px; margin:0 0 14px; }
+.merkmal { display:inline-flex; align-items:center; gap:6px; min-height:28px; padding:0 10px; border-radius:14px; background:var(--papier); font-size:13px; font-weight:600; }
+.tupfer { width:14px; height:14px; border-radius:50%; box-shadow:inset 0 0 0 1px rgba(0,0,0,.14); flex:none; }
+.knopfreihe { display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; }
+.knopf { flex:1; min-height:48px; display:inline-flex; align-items:center; justify-content:center; gap:8px; padding:0 14px; border-radius:4px; border:1.5px solid var(--tinte); background:transparent; color:var(--tinte); font-weight:800; font-size:13px; letter-spacing:.05em; text-transform:uppercase; text-decoration:none; white-space:nowrap; }
+.knopf.voll { background:var(--tinte); color:var(--papier); }
+.knopf.pink { background:var(--aktion); border-color:var(--aktion); color:#fff; }
+.knopf:active { transform:translateY(1px); }
+.knopf:disabled { opacity:.4; }
+.quelle { font-size:11.5px; color:var(--tinte2); line-height:1.4; margin:14px 0 0; }
+.liste { list-style:none; margin:0; padding:0; }
+.liste li { display:flex; align-items:center; gap:10px; padding:8px 0; border-bottom:1px solid var(--linie); }
+.liste .mini { position:relative; width:56px; height:44px; flex:none; border-radius:6px; background:var(--papier); }
+.liste .mini .frei { inset:3px; width:calc(100% - 6px); height:calc(100% - 6px); }
+.liste .t { flex:1; min-width:0; font-size:14px; line-height:1.25; }
+.liste .t b { display:block; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.liste .t span { color:var(--tinte2); font-size:12.5px; }
+.liste .pr { font-weight:800; font-size:14px; white-space:nowrap; }
+.liste a { color:inherit; }
+.klein-knopf { flex:none; min-width:36px; height:36px; padding:0 10px; border-radius:18px; border:1.5px solid #8d867b; background:var(--weiss); font-weight:800; font-size:13px; white-space:nowrap; }
+.klein-knopf.zeichen { width:36px; padding:0 0 2px; font-size:22px; font-weight:600; line-height:1; }
+.klein-knopf.pink { background:var(--aktion); border-color:var(--aktion); color:#fff; }
+.summe { display:flex; justify-content:space-between; align-items:baseline; padding:12px 0 2px; font-weight:800; font-size:17px; }
+.palette { display:flex; height:22px; border-radius:6px; overflow:hidden; box-shadow:inset 0 0 0 1px rgba(0,0,0,.08); }
+.palette i { flex:1; }
+
+/* ---------- Leiste unten ---------- */
+.fuss { position:fixed; inset:auto 0 0 0; z-index:35; min-height:var(--fuss,96px); padding:8px 10px calc(var(--unten) + 8px); background:var(--weiss); border-top:1px solid var(--linie); box-shadow:0 -6px 24px rgba(60,45,30,.12); }
+
+/* ---------- Code-Abfrage ---------- */
+.leer { position:fixed; inset:0; z-index:95; display:grid; place-items:center; padding:26px; background:var(--wand); }
+.code-form { max-width:420px; display:grid; gap:12px; }
+.code-form h1 { font-size:24px; line-height:1.1; margin:0; }
+.code-form p { margin:0; font-size:15px; line-height:1.4; }
+.code-form input { min-height:46px; padding:0 12px; border:1.5px solid var(--tinte); border-radius:6px; background:var(--weiss); font:inherit; font-size:16px; }
+.code-fehler { color:#b3261e; }
+
+/* ---------- Raum-Bühne aus dem Raum-Test (Ebenen-Raum, 1200×800, wird skaliert) ---------- */
+.buehne { position:relative; overflow:hidden; background:#d9d2c6; contain:layout paint; }
+.buehne .lage { position:absolute; inset:0; }
+.buehne .teil { position:absolute; max-width:none; opacity:0; transition:opacity .5s; pointer-events:none; -webkit-user-drag:none; }
+.buehne.fertig .teil { opacity:1; }
+.buehne .haengt { box-shadow:0 10px 18px rgba(0,0,0,.28), 0 2px 3px rgba(0,0,0,.3); }
+.buehne .schatten { position:absolute; background:radial-gradient(ellipse at center,rgba(20,14,8,.34),rgba(20,14,8,.12) 45%,transparent 70%); opacity:0; transition:opacity .5s; pointer-events:none; }
+.buehne.fertig .schatten { opacity:1; }
+.buehne .kabel { position:absolute; width:3px; background:#2b2927; }
+.buehne .glut { z-index:320; pointer-events:none; }
+.buehne .schimmer { position:absolute; border-radius:50%; background:radial-gradient(circle,rgba(255,222,160,.5),rgba(255,206,130,.16) 42%,transparent 68%); mix-blend-mode:screen; opacity:.25; }
+.buehne .korn { position:absolute; inset:0; mix-blend-mode:multiply; opacity:.55; z-index:340; pointer-events:none; }
+.buehne .punkte { z-index:400; transition:opacity .4s; }
+.buehne:not(.fertig) .punkte { opacity:0; }
+.punkt { position:absolute; width:var(--punkt,34px); height:var(--punkt,34px); margin:calc(var(--punkt,34px) / -2) 0 0 calc(var(--punkt,34px) / -2); padding:0; border-radius:50%; border:calc(var(--punkt,34px) * .1) solid #fff; background:rgba(22,21,20,.55); box-shadow:0 2px 8px rgba(0,0,0,.4); pointer-events:none; }
+.punkt::after { content:''; position:absolute; inset:28%; border-radius:50%; background:#fff; }
+.e-wand { position:absolute; left:0; top:0; right:0; overflow:hidden; }
+.e-wand > div { position:absolute; }
+.e-putz { mix-blend-mode:multiply; background-size:256px 256px; }
+.e-leiste { box-shadow:0 3px 5px rgba(0,0,0,.22), inset 0 2px 0 rgba(255,255,255,.3); }
+.e-feld { position:absolute; border:3px solid rgba(0,0,0,.07); box-shadow:inset 2px 3px 0 rgba(0,0,0,.10), inset -2px -2px 0 rgba(255,255,255,.55), 1px 1px 0 rgba(255,255,255,.6); }
+.e-rahmen { border:5px solid rgba(255,255,255,.16); box-shadow:2px 3px 0 rgba(0,0,0,.16), inset 2px 3px 0 rgba(0,0,0,.14), inset -1px -1px 0 rgba(255,255,255,.14); }
+.e-boden { position:absolute; left:0; right:0; background-size:100% 100%; }
+.e-fotolicht { background-size:100% 100%; mix-blend-mode:multiply; }
+.raum-halter { position:relative; overflow:hidden; background:#cfc8bc; border-radius:8px; }
+.raum-halter .buehne { position:absolute; left:0; top:0; transform-origin:0 0; }
+@media (prefers-reduced-motion:reduce) { .buehne .teil, .buehne .schatten, .frei { transition:none; } }
