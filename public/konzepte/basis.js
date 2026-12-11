@@ -3,6 +3,8 @@
 (() => {
 'use strict';
 const MERK = 'wc-raum-code';
+/* Die Konzept-Seiten liegen in Unterordnern (kombi/, haus/ …), deshalb alle Pfade ab dem Ort dieser Datei. */
+const ORT = new URL('.', document.currentScript.src).href;
 const $ = (s, r = document) => r.querySelector(s);
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
 const bytes = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
@@ -16,7 +18,7 @@ let paket = null;
 async function entsperre(code) {
   if (!code) return false;
   try {
-    paket = paket || bytes((await (await fetch('daten.enc', { cache: 'no-cache' })).text()).trim());
+    paket = paket || bytes((await (await fetch(ORT + 'daten.enc', { cache: 'no-cache' })).text()).trim());
     const key = await crypto.subtle.importKey('raw', bytes(code.trim()), 'AES-GCM', false, ['decrypt']);
     const klar = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: paket.subarray(0, 12) }, key, paket.subarray(12));
     window.WW_DATEN = JSON.parse(new TextDecoder().decode(klar)); merke(MERK, code.trim()); return true;
@@ -173,8 +175,8 @@ function packeStreifen(teile, B) {
 /* ---------- Bereit machen ---------- */
 async function start() {
   if (!(await entsperre(codeAusLink()) || await entsperre(merke(MERK)))) await frageCode();
-  window.WC_PFAD = '../raum-test/';
-  await skript('../raum-test/kern.js');
+  window.WC_PFAD = new URL('../raum-test/', ORT).href;
+  await skript(window.WC_PFAD + 'kern.js');
   const WC = window.WC, D = WC.D, ALLE = WC.ALLE;
   ALLE.forEach((p, i) => { p.nr = i; p.name = WC.KAT[p.kat].eins; modell(p, D.farben[i]); });
   for (const kat of Object.keys(WC.P)) { const s = WC.P[kat].map((p) => p.euro).sort((a, b) => a - b), med = s[s.length >> 1] || 1; WC.P[kat].forEach((p) => { p.lage = p.euro / med; }); }
