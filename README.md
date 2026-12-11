@@ -1,7 +1,7 @@
-# Wallcrush – Prototyp
+# Livingcrush – Prototyp
 
-Klickbarer Prototyp der Bilderwand (Richtung A „Galeriewand“, Designsystem v0.1).
-Nur zum Anschauen, nicht öffentlich (noindex).
+Eine Website, ein Motor, mehrere „Welten“ (Bereiche fürs Zuhause). Hieß bis 11.12.2026 Wallcrush.
+Klickbarer Prototyp, nur zum Anschauen, nicht öffentlich (noindex). Plan: `plan/WELTEN-PLAN.md` im Projektordner.
 
 ## Starten
 
@@ -11,17 +11,56 @@ npm run dev        # http://localhost:3000
 npm run build      # statischer Export nach out/ (läuft auf jedem Webspace, z. B. Hostinger)
 ```
 
+## Welten und Adressen (Stand Schritt 1, 11.12.2026, erster Vorschlag)
+
+| Welt | Adresse | Stand |
+| --- | --- | --- |
+| An der Wand (Poster) | `/wand/`, auch die Startseite `/` | läuft auf dem Motor |
+| Im Wohnzimmer (Möbel, Teppiche) | `/wohnen/` | Platzhalter, kommt in Schritt 2 |
+| Unter freiem Himmel | noch keine | steht blass im Menü („später“) |
+
+Weitere Adressen der Wand-Welt: `/wand/<stilwelt>/` (Einstieg aus einem Video), `/wand/motiv/<slug>/`,
+`/wand/wandset/`, `/wand/quiz/`. `/wand/?anker=<slug>` öffnet die Wand sortiert nach einem Motiv.
+
+Welten wechselt man über das Menü hinter dem Logo (kein Reiter, damit niemand beim Einstieg erschlagen wird).
+
 ## Aufbau
 
 | Datei | Inhalt |
 | --- | --- |
-| `lib/motive.ts` | 40 Demo-Motive (aus `demo-poster/BILDLISTE.md` erzeugt) |
-| `lib/daten.ts` | Stilwelten, ähnliche Werke (vorerst Stilwelt + Nachbarn) |
-| `lib/wand.ts` | Layout der Wand (deterministisch, Einheit u = Kartenbreite), Startpunkte |
-| `components/Wand.tsx` | Ziehen, Ausgleiten, Hinweis-Pille, Zum Start, StilweltChip, Merkliste, Overlay mit Übergang |
+| `lib/motor/typen.ts` | Was eine Welt, ein Teil, ein Bereich ist |
+| `lib/motor/layout.ts` | Layout der Wand: Stöbern (Bereiche, fester Seed) und Kombi (Anker in der Mitte, Rest nach Passung) |
+| `lib/motor/passung.ts` | „Passt zu“: Farbe, Stilgruppe, Material, Preislage (aus der Kombi-Wand des Konzept-Vergleichs) |
+| `lib/welten/index.ts` | Liste der Welten, Marke, Claim |
+| `lib/welten/wand.ts`, `wohnen.ts` | Einstellungen je Welt: Name, Akzentfarbe, Bereiche, Wandplan, Funktionen, Texte |
+| `lib/welten/pfade.ts` | Alle Adressen an einer Stelle |
+| `components/Wand.tsx` | Der Motor im Browser: Ziehen, Ausgleiten, Anker, Overlay mit Übergang, Merkliste |
+| `components/WeltMenue.tsx` | Logo oben links = Menü der Welten |
+| `components/WeltSeite.tsx` | Seite einer Welt (setzt Akzentfarbe, zeigt Wand oder Platzhalter) |
+| `components/welten/` | Was eine Welt zusätzlich mitbringt (Wand: Motivansicht, Leiste mit Drop/Quiz/Kamera, Wandset) |
+| `lib/motive.ts`, `lib/daten.ts` | 40 Demo-Motive, Stilwelten (Welt „An der Wand“) |
+| `data/farben-wand.json` | Gemessene Farben der Poster (`node scripts/farben.mjs`), Grundlage der Passung |
 | `components/MotivDetail.tsx` | Motivansicht (Overlay und eigene Seite) |
-| `app/` | Routen: `/`, `/stil/<slug>/`, `/motiv/<slug>/`, `/impressum/`, `/datenschutz/` |
 | `public/motive/` | Bilder: `klein/` 420px für die Wand, `gross/` 1100px für die Motivansicht |
+
+### Eine neue Welt anlegen
+
+1. `lib/welten/<name>.ts` nach dem Muster von `wand.ts` (Teile, Bereiche, Wandplan, Akzentfarbe, Texte).
+2. In `lib/welten/index.ts` in `WELTEN` eintragen, Slug in `WeltSlug` (`lib/motor/typen.ts`) ergänzen.
+3. Falls die Welt eine eigene Einzelansicht oder Leiste braucht: `components/welten/<name>.tsx` und in `components/welten/index.ts` eintragen.
+
+### Kombi-Wand (Anker)
+
+`funktionen.anker` der Welt steuert, wie ein Teil zum Anker wird: `'tipp'` (Wohnen, Schritt 2: Antippen sortiert die Wand)
+oder `'ansicht'` (Wand: Knopf „Wand danach sortieren“ in der Motivansicht, erster Vorschlag). Die Wand zeigt dann jedes Teil
+einmal, die passendsten am nächsten, die besten 6 mit „passt X %“. Der Chip oben links hebt die Sortierung wieder auf.
+
+### Vorläufig
+
+- Logo `public/logo/kombi.svg`: LIVINGCRUSH gesetzt in Inter Tight Black, angelehnt an das Wallcrush-Logo. Kein finales Logo.
+- Akzentfarbe Wohnen (Kobaltblau `#2447d8`) und Claim „Find your sofa crush“ sind Vorschläge.
+- Favicon und App-Icon sind noch die von Wallcrush (Bildmarke passt weiter).
+- Merkliste: ein Speicher für alle Welten (`lc-gemerkt-v1`, Einträge `welt:id`). Die gemeinsame Ansicht „Mein Zuhause“ kommt in Schritt 3.
 
 ## Erste Vorschläge (Runde 2, 8.12.2026)
 
@@ -30,7 +69,7 @@ npm run build      # statischer Export nach out/ (läuft auf jedem Webspace, z. 
 | Wandset aus bis zu 5 Favoriten, 4 Anordnungen zum Wischen | `/wandset/`, `lib/wandset.ts`, `components/WandsetAnsicht.tsx` |
 | Trust-Icons pro Partner (Demo-Werte, markiert) | `lib/partner.ts`, `components/TrustIcons.tsx` |
 | AR in echter Größe (Einzelbild / Wandset), Hinweis in Instagram/TikTok | `components/ArSheet.tsx`, `lib/glb.ts` (GLB wird im Browser gebaut) |
-| Stilwelt-Zonen mit Wandton + Namen, Mini-Karte beim Ziehen | `lib/wand.ts` (`ZONEN`), `components/Wand.tsx` |
+| Stilwelt-Zonen mit Wandton + Namen | `lib/welten/wand.ts` (`plan.regionen`), `components/Wand.tsx` |
 | Hinweis „Wandset bauen / AR“ ab 10 Favoriten oder nach 60 s (ab 2 Favoriten), einmal pro Sitzung | `components/Wand.tsx` |
 | Ähnliches wandert heran: nach dem Merken rücken bis zu 4 ähnliche Motive (gleiches Format) neben die Karte | `components/Wand.tsx` (`lasseHeranwandern`) |
 | Licht im Raum: Schalter Tag/Abend (Wandton, Schatten, Lichtschein), gespeichert in localStorage | `app/layout.tsx`, `app/globals.css` |
@@ -46,7 +85,7 @@ Damit die Wand nicht nur aus Postern besteht: 7 Stellen ohne Poster. 4 ruhige Ta
 | Was | Wo |
 | --- | --- |
 | Texte, Arten, Positionen (pflegbar) | `lib/einschuebe.ts` |
-| Layout: Karten machen Platz, Pfeil + {richtung} automatisch | `lib/wand.ts` (`EINSCHUB_LISTE`) |
+| Layout: Karten machen Platz, Pfeil + {richtung} automatisch | `lib/motor/layout.ts` |
 | Darstellung | `components/Einschub.tsx`, `app/globals.css` (`.einschub…`) |
 
 ## Bewusst nicht drin

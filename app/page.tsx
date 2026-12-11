@@ -1,12 +1,7 @@
-import Wand from '@/components/Wand';
-import Toast from '@/components/Toast';
+import WeltSeite from '@/components/WeltSeite';
+import { START_WELT } from '@/lib/welten';
 
+// livingcrush.de ohne Pfad zeigt direkt „An der Wand“.
 export default function Start() {
-  return (
-    <>
-      <h1 className="sr-only">Wallcrush – Find your wall crush</h1>
-      <Wand />
-      <Toast />
-    </>
-  );
+  return <WeltSeite welt={START_WELT} />;
 }

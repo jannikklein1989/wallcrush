@@ -1,8 +1,8 @@
 /**
  * Einschub in der Bilderwand (erster Vorschlag, 10.12.): Text, Riss, Rückwand oder Abdruck.
- * Inhalte und Positionen: lib/einschuebe.ts. Lage nach dem Layout: lib/wand.ts (EINSCHUB_LISTE).
+ * Inhalte und Positionen: lib/einschuebe.ts. Lage nach dem Layout: lib/motor/layout.ts.
  */
-import type { EinschubFertig } from '@/lib/wand';
+import type { EinschubFertig } from '@/lib/motor/layout';
 
 type Props = {
   einschub: EinschubFertig;

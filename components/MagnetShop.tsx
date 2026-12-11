@@ -43,7 +43,7 @@ export default function MagnetShop({ anzahl = 1 }: { anzahl?: number }) {
 
   return (
     <section className="shop" aria-labelledby="shop-titel">
-      <p className="shop-marke">Aus dem Wallcrush-Shop{MAGNET.platzhalter ? ' · Erster Vorschlag' : ''}</p>
+      <p className="shop-marke">Aus dem Livingcrush-Shop{MAGNET.platzhalter ? ' · Erster Vorschlag' : ''}</p>
       <h2 id="shop-titel" className="shop-claim">{MAGNET.claim}</h2>
       <p className="shop-name">{MAGNET.name}</p>
       <div className="shop-bild"><Illustration /></div>
@@ -90,7 +90,7 @@ export default function MagnetShop({ anzahl = 1 }: { anzahl?: number }) {
       </div>
       {anzahl > 1 && <p className="shop-inhalt">Für dein Wandset mit {anzahl} Bildern brauchst du {anzahl} Sets.</p>}
       <button className="shop-bestellen" onClick={bestellen}>Bestellen</button>
-      <p className="shop-inhalt shop-fuss">Eigenes Produkt von Wallcrush, keine Anzeige.</p>
+      <p className="shop-inhalt shop-fuss">Eigenes Produkt von Livingcrush, keine Anzeige.</p>
     </section>
   );
 }

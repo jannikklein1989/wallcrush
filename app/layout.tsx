@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { Bricolage_Grotesque, IBM_Plex_Mono } from 'next/font/google';
 import { SITE_URL } from '@/lib/daten';
+import { CLAIM, MARKE } from '@/lib/welten/marke';
 import './globals.css';
 
 // Hauptschrift (Text, Titel, Buttons) mit optischen Größen
@@ -10,8 +11,8 @@ const mono = IBM_Plex_Mono({ subsets: ['latin'], weight: ['400', '500'], variabl
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: { default: 'Wallcrush – Find your wall crush', template: '%s · Wallcrush' },
-  description: 'Eine Wand voller Poster und Kunstdrucke. Ziehen, entdecken, verlieben.',
+  title: { default: `${MARKE} – ${CLAIM}`, template: `%s · ${MARKE}` },
+  description: 'Poster, Möbel und Teppiche fürs Zuhause, auf einer Wand zum Ziehen, Entdecken und Verlieben.',
   icons: {
     icon: [
       { url: '/favicon.svg', type: 'image/svg+xml' },

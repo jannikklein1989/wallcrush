@@ -11,6 +11,7 @@ import type { Motiv } from '@/lib/typen';
 import Link from 'next/link';
 import { Zurueck } from './Icons';
 import { aehnliche } from '@/lib/daten';
+import { motivPfad } from '@/lib/welten/pfade';
 
 const bildGross = (m: Motiv) => `/motive/gross/${m.id}.webp`;
 const bildKlein = (m: Motiv) => `/motive/klein/${m.id}.webp`;
@@ -172,7 +173,7 @@ const MotivGalerie = forwardRef<HTMLImageElement, { motiv: Motiv; bildVersteckt?
             {galerie && begleiter.map(({ b, left, bottom, width }, i) => (
               <Link
                 key={b.id}
-                href={`/motiv/${b.slug}/`}
+                href={motivPfad(b.slug)}
                 className="raum-bild begleiter"
                 style={{ left: `${left}%`, bottom: `${bottom}%`, width: `${width}%` }}
                 aria-label={`Zu ${b.titel}`}

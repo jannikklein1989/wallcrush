@@ -12,7 +12,9 @@ export const DROP = {
   anordnung: 'salon',
 };
 
+import { WANDSET_PFAD } from './welten/pfade';
+
 const nr = (id: string) => String(parseInt(id.replace(/\D/g, ''), 10));
 /** Link auf die Wandset-Seite (nutzt die vorhandene Übergabe ?m=…&a=…). */
-export const dropLink = () => `/wandset/?m=${DROP.motive.map(nr).join('.')}&a=${DROP.anordnung}&von=drop`;
-export const setLink = (ids: string[], anordnung: string, von: string) => `/wandset/?m=${ids.map(nr).join('.')}&a=${anordnung}&von=${von}`;
+export const dropLink = () => `${WANDSET_PFAD}?m=${DROP.motive.map(nr).join('.')}&a=${DROP.anordnung}&von=drop`;
+export const setLink = (ids: string[], anordnung: string, von: string) => `${WANDSET_PFAD}?m=${ids.map(nr).join('.')}&a=${anordnung}&von=${von}`;

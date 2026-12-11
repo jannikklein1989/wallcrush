@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import MotivDetail from '@/components/MotivDetail';
 import Toast from '@/components/Toast';
 import { MOTIVE, motivPerSlug, stilName } from '@/lib/daten';
+import { MARKE } from '@/lib/welten';
 
 // Stabile Motiv-URL zum Teilen. Direktaufruf zeigt die Motivansicht als ganze Seite.
 export const dynamicParams = false;
@@ -17,7 +18,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   return {
     title: m.titel,
     description: `${m.titel} · ${stilName(m.stil)}. ${m.alt}`,
-    openGraph: { title: `${m.titel} · Wallcrush`, description: m.alt, images: [{ url: bild, alt: m.alt }], type: 'website' },
+    openGraph: { title: `${m.titel} · ${MARKE}`, description: m.alt, images: [{ url: bild, alt: m.alt }], type: 'website' },
     twitter: { card: 'summary_large_image' },
   };
 }

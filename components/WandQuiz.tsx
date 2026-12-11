@@ -13,6 +13,7 @@ import { anordnungen } from '@/lib/wandset';
 import { Buehne } from './WandsetAnsicht';
 import { Teilen, Zurueck } from './Icons';
 import { zeigeToast } from './speicher';
+import { QUIZ_PFAD, WAND_PFAD, stilPfad } from '@/lib/welten/pfade';
 
 export default function WandQuiz() {
   const [antworten, setAntworten] = useState<string[]>([]);
@@ -40,7 +41,7 @@ export default function WandQuiz() {
       {antworten.length > 0 && !ergebnis ? (
         <button className="icon-knopf ohne-rand" aria-label="Eine Frage zurück" onClick={() => setAntworten((a) => a.slice(0, -1))}><Zurueck /></button>
       ) : (
-        <Link className="icon-knopf ohne-rand" aria-label="Zurück zur Wand" href="/"><Zurueck /></Link>
+        <Link className="icon-knopf ohne-rand" aria-label="Zurück zur Wand" href={WAND_PFAD}><Zurueck /></Link>
       )}
       <span className="url">Wand-Quiz</span>
       <span />
@@ -85,10 +86,10 @@ function Ergebnis({ stil, geteilt, nochmal }: { stil: string; geteilt: boolean; 
   const a = useMemo(() => anordnungen(motive).find((x) => x.id === e.anordnung) ?? anordnungen(motive)[0], [motive, e]);
 
   const teilen = async () => {
-    const url = `${location.origin}/quiz/?ergebnis=${stil}`;
+    const url = `${location.origin}${QUIZ_PFAD}?ergebnis=${stil}`;
     const text = `Mein Wandtyp: ${e.typ} (${stilName(stil)}). Und deiner?`;
     try {
-      if (navigator.share) { await navigator.share({ title: 'Wallcrush Wand-Quiz', text, url }); return; }
+      if (navigator.share) { await navigator.share({ title: 'Livingcrush Wand-Quiz', text, url }); return; }
       await navigator.clipboard.writeText(`${text} ${url}`);
       zeigeToast('Link kopiert');
     } catch { /* abgebrochen */ }
@@ -102,7 +103,7 @@ function Ergebnis({ stil, geteilt, nochmal }: { stil: string; geteilt: boolean; 
       <div className="quiz-set">{a && <Buehne a={a} />}</div>
       <div className="quiz-knoepfe">
         <Link className="haendler" href={setLink(e.set, e.anordnung, 'quiz') + `&s=${stil}`}>Als Wandset ansehen</Link>
-        <Link className="knopf-sekundaer" href={`/stil/${stil}/`}>{stilName(stil)} an der Wand erkunden</Link>
+        <Link className="knopf-sekundaer" href={stilPfad(stil)}>{stilName(stil)} an der Wand erkunden</Link>
         {geteilt ? (
           <button className="link-knopf" onClick={nochmal}>Quiz selbst machen</button>
         ) : (

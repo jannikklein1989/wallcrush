@@ -1,31 +1,43 @@
 'use client';
-import { useEffect, useState, useCallback } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
-// Merkliste: lokal im Browser (localStorage), ohne Konto.
-const KEY = 'wc-gemerkt';
+import type { WeltSlug } from '@/lib/motor/typen';
+
+/**
+ * Merkliste: lokal im Browser (localStorage), ohne Konto. EINE Liste für alle Welten
+ * (wird in Schritt 3 zu „Mein Zuhause“). Einträge heißen „<welt>:<id>“, z. B. „wand:poster-01“.
+ */
+const KEY = 'lc-gemerkt-v1';
+const KEY_ALT = 'wc-gemerkt'; // Wallcrush-Stand: nur Poster-IDs. Wird einmal übernommen.
 let speicherFallback: string[] = []; // falls localStorage fehlt (z. B. privater Modus)
 const hoerer = new Set<() => void>();
 
 function lesen(): string[] {
   try {
     const v = localStorage.getItem(KEY);
-    return v ? JSON.parse(v) : [];
+    if (v) return JSON.parse(v);
+    const alt = localStorage.getItem(KEY_ALT);
+    if (!alt) return [];
+    const uebernommen = (JSON.parse(alt) as string[]).map((id) => `wand:${id}`);
+    localStorage.setItem(KEY, JSON.stringify(uebernommen));
+    return uebernommen;
   } catch {
     return speicherFallback;
   }
 }
-function schreiben(ids: string[]) {
-  speicherFallback = ids;
+function schreiben(eintraege: string[]) {
+  speicherFallback = eintraege;
   try {
-    localStorage.setItem(KEY, JSON.stringify(ids));
+    localStorage.setItem(KEY, JSON.stringify(eintraege));
   } catch {}
   hoerer.forEach((f) => f());
 }
 
-export function useMerkliste() {
-  const [ids, setIds] = useState<string[]>([]);
+/** Gemerktes einer Welt (ids ohne Welt-Vorsatz, neueste zuerst). alle = Einträge aller Welten. */
+export function useMerkliste(welt: WeltSlug = 'wand') {
+  const [alle, setAlle] = useState<string[]>([]);
   useEffect(() => {
-    const f = () => setIds(lesen());
+    const f = () => setAlle(lesen());
     f();
     hoerer.add(f);
     window.addEventListener('storage', f);
@@ -34,13 +46,16 @@ export function useMerkliste() {
       window.removeEventListener('storage', f);
     };
   }, []);
+  const vorsatz = `${welt}:`;
+  const ids = useMemo(() => alle.filter((e) => e.startsWith(vorsatz)).map((e) => e.slice(vorsatz.length)), [alle, vorsatz]);
   const umschalten = useCallback((id: string) => {
     const akt = lesen();
-    const neu = akt.includes(id) ? akt.filter((x) => x !== id) : [id, ...akt];
+    const e = vorsatz + id;
+    const neu = akt.includes(e) ? akt.filter((x) => x !== e) : [e, ...akt];
     schreiben(neu);
-    return neu.includes(id);
-  }, []);
-  return { ids, umschalten, istGemerkt: (id: string) => ids.includes(id) };
+    return neu.includes(e);
+  }, [vorsatz]);
+  return { ids, alle, umschalten, istGemerkt: (id: string) => ids.includes(id) };
 }
 
 // Toast: ein globaler, kleiner Hinweis (role=status)

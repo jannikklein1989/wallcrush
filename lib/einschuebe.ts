@@ -1,5 +1,5 @@
 /**
- * Einschübe in der Bilderwand: Stellen ohne Poster, die die Wand auflockern.
+ * Einschübe in der Bilderwand (Welt „An der Wand“): Stellen ohne Poster, die die Wand auflockern.
  * ERSTER VORSCHLAG (10.12.2026). Frei editierbar: Texte ändern, Einträge löschen oder ergänzen.
  *
  * Arten:
@@ -25,33 +25,25 @@
  * Tonalität: trocken, kurz, deutsch. Lieber ein Satz zu wenig.
  */
 
+import type { Einschub as MotorEinschub, Zeile as MotorZeile } from './motor/typen';
+
 export type StilSlug = 'signaltypografie' | 'schnitt-und-korn' | 'aperitif-und-absurdes' | 'raster-und-rhythmus' | 'pigment-und-papier';
 
-export type Zeile = { text?: string; ziel?: StilSlug };
-
-export type Einschub = {
-  id: string;
-  art: 'text' | 'riss' | 'rueckwand' | 'abdruck';
-  spalte: number;
-  y: number;
-  breite: 1 | 2;
-  hoehe: number;
-  etikett?: string; // kleine Überschrift auf der Tafel (bei 'text'); ohne Angabe „Wegweiser“, wenn eine Zeile ein Ziel hat
-  titel?: string; // große Zeile (bei 'text') bzw. fetter Titel auf dem Saalschild (bei den anderen Arten)
-  zeilen?: Zeile[]; // kleine Zeilen (bei 'text') bzw. Zeile unter dem Titel auf dem Saalschild (bei den anderen Arten: erste Zeile)
-};
+// Wie im Motor (lib/motor/typen.ts), nur mit geprüften Stilwelt-Namen als Ziel
+export type Zeile = MotorZeile & { ziel?: StilSlug };
+export type Einschub = Omit<MotorEinschub, 'zeilen'> & { zeilen?: Zeile[] };
 
 export const EINSCHUEBE: Einschub[] = [
   {
-    // Gleich am Start sichtbar: die Wand erklärt sich selbst
+    // Gleich am Start sichtbar: Name des Bereichs als Überschrift, darunter die Wegweiser
     id: 'start',
     art: 'text',
     spalte: 10,
     y: 11,
     breite: 2,
     hoehe: 2,
-    etikett: 'Hier geht’s lang',
-    titel: 'Du stehst mittendrin.',
+    etikett: 'Find your wall crush',
+    titel: 'An der Wand',
     zeilen: [{ ziel: 'signaltypografie' }, { ziel: 'raster-und-rhythmus' }, { ziel: 'schnitt-und-korn' }, { ziel: 'pigment-und-papier' }],
   },
   {

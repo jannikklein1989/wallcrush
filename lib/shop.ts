@@ -1,10 +1,10 @@
 /**
- * Eigenprodukt im Wallcrush-Shop (ERSTER VORSCHLAG): Magnetaufhängung.
+ * Eigenprodukt im Livingcrush-Shop (ERSTER VORSCHLAG): Magnetaufhängung.
  * Alle Werte sind Platzhalter. bestellUrl später z. B. auf einen Stripe Payment Link oder Shopify-Checkout setzen.
  * video: Pfad zu einer MP4 in public/ (z. B. /shop/magnet-erklaer.mp4), null = Platzhalter.
  */
 export const MAGNET = {
-  name: 'Wallcrush Magnetaufhängung',
+  name: 'Livingcrush Magnetaufhängung',
   claim: 'Klack. Hängt.',
   inhalt: '1 Set = 2 Magnetpaare für einen Rahmen',
   preis: 9.9, // EUR pro Set, Platzhalter

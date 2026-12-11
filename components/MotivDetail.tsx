@@ -12,7 +12,9 @@ import { beliebtIn } from '@/lib/beliebt';
 import { abPreis, formatPreis, formatStand, PREIS_STAND, PREISE_PLATZHALTER } from '@/lib/angebote';
 import { aehnliche, stilName } from '@/lib/daten';
 import type { Motiv } from '@/lib/typen';
-import { AR, Extern, Herz, Teilen, Zurueck } from './Icons';
+import { MARKE } from '@/lib/welten';
+import { WAND_PFAD, motivPfad } from '@/lib/welten/pfade';
+import { AR, Extern, Herz, Sortieren, Teilen, Zurueck } from './Icons';
 import { useMerkliste, zeigeToast } from './speicher';
 
 type Props = {
@@ -21,6 +23,8 @@ type Props = {
   onZurueck?: () => void;
   /** Im Overlay: tauscht das Motiv in der offenen Ansicht. Ohne: normaler Link. */
   onWechsel?: (m: Motiv) => void;
+  /** Im Overlay: Wand nach diesem Motiv sortieren (Kombi-Wand). Ohne: Link auf die sortierte Wand. */
+  onAnker?: () => void;
   bildVersteckt?: boolean;
   blass?: boolean;
 };
@@ -29,11 +33,11 @@ export const bildGross = (m: Motiv) => `/motive/gross/${m.id}.webp`;
 export const bildKlein = (m: Motiv) => `/motive/klein/${m.id}.webp`;
 
 async function teilen(m: Motiv) {
-  const url = `${location.origin}/motiv/${m.slug}/`;
-  const kurz = `${location.host}/motiv/${m.slug}`;
+  const url = `${location.origin}${motivPfad(m.slug)}`;
+  const kurz = `${location.host}${motivPfad(m.slug).replace(/\/$/, '')}`;
   if (navigator.share) {
     try {
-      await navigator.share({ title: `${m.titel} · Wallcrush`, url });
+      await navigator.share({ title: `${m.titel} · ${MARKE}`, url });
       return;
     } catch (e) {
       if ((e as Error).name === 'AbortError') return;
@@ -48,7 +52,7 @@ async function teilen(m: Motiv) {
 }
 
 const MotivDetail = forwardRef<HTMLImageElement, Props>(function MotivDetail(
-  { motiv: m, onZurueck, onWechsel, bildVersteckt, blass },
+  { motiv: m, onZurueck, onWechsel, onAnker, bildVersteckt, blass },
   bildRef,
 ) {
   const { istGemerkt, umschalten } = useMerkliste();
@@ -76,7 +80,7 @@ const MotivDetail = forwardRef<HTMLImageElement, Props>(function MotivDetail(
             <Zurueck />
           </button>
         ) : (
-          <Link className="icon-knopf ohne-rand" aria-label="Zurück zur Wand" href={`/?motiv=${m.slug}`}>
+          <Link className="icon-knopf ohne-rand" aria-label="Zurück zur Wand" href={`${WAND_PFAD}?teil=${m.slug}`}>
             <Zurueck />
           </Link>
         )}
@@ -145,7 +149,7 @@ const MotivDetail = forwardRef<HTMLImageElement, Props>(function MotivDetail(
               {liste.map((a) => (
                 <Link
                   key={a.id}
-                  href={`/motiv/${a.slug}/`}
+                  href={motivPfad(a.slug)}
                   aria-label={`${a.titel}, ${stilName(a.stil)}`}
                   onClick={(e) => {
                     if (onWechsel) {
@@ -158,6 +162,13 @@ const MotivDetail = forwardRef<HTMLImageElement, Props>(function MotivDetail(
                 </Link>
               ))}
             </div>
+            {/* Erster Vorschlag (11.12.): gleiche Mechanik wie die Kombi-Wand im Wohnzimmer */}
+            {onAnker ? (
+              <button className="knopf-sekundaer knopf-anker" onClick={onAnker}><Sortieren size={20} /> Wand danach sortieren</button>
+            ) : (
+              <Link className="knopf-sekundaer knopf-anker" href={`${WAND_PFAD}?anker=${m.slug}`}><Sortieren size={20} /> Wand danach sortieren</Link>
+            )}
+            <p className="meta">Die ganze Wand ordnet sich um dieses Motiv: Was farblich und im Stil passt, rückt nah heran.</p>
           </section>
 
           <footer className="detail-fuss">

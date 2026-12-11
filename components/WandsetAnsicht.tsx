@@ -11,6 +11,7 @@ import { bildGross, bildKlein } from './MotivDetail';
 import { useMerkliste, zeigeToast } from './speicher';
 import { DROP } from '@/lib/drop';
 import { ERGEBNISSE } from '@/lib/quiz';
+import { QUIZ_PFAD, WAND_PFAD, motivPfad } from '@/lib/welten/pfade';
 
 const MAX = 5;
 
@@ -77,7 +78,7 @@ export default function WandsetAnsicht() {
   return (
     <div className="wandset-seite">
       <header className="detail-kopf">
-        <Link className="icon-knopf ohne-rand" aria-label="Zurück zur Wand" href="/"><Zurueck /></Link>
+        <Link className="icon-knopf ohne-rand" aria-label="Zurück zur Wand" href={WAND_PFAD}><Zurueck /></Link>
         <span className="url">{kopfTitel}</span>
         <span />
       </header>
@@ -86,7 +87,7 @@ export default function WandsetAnsicht() {
         <div className="wandset-info">
           <h1 className="detail-titel">Dein Wandset</h1>
           <p>Merke dir mindestens zwei Motive mit dem Herz. Dann stellen wir sie hier als kleine Galeriewand zusammen.</p>
-          <Link className="haendler" href="/" style={{ marginTop: 16, display: 'flex' }}>Zur Wand</Link>
+          <Link className="haendler" href={WAND_PFAD} style={{ marginTop: 16, display: 'flex' }}>Zur Wand</Link>
         </div>
       ) : (
         <>
@@ -111,14 +112,14 @@ export default function WandsetAnsicht() {
                 <p className="etikett drop-marke">Drop der Woche · KW {DROP.kw} · {DROP.zeitraum}</p>
                 <h1 className="detail-titel">{DROP.name}</h1>
                 <p>{DROP.text}</p>
-                <p className="meta">Kuratiert von Wallcrush · Anordnung: {liste[aktiv]?.name}</p>
+                <p className="meta">Kuratiert von Livingcrush · Anordnung: {liste[aktiv]?.name}</p>
               </div>
             )}
             {quiz && (
               <div className="drop-kopf">
                 <p className="etikett drop-marke">Dein Quiz-Ergebnis</p>
                 <h1 className="detail-titel">{quiz.typ}</h1>
-                <p className="meta">Anordnung: {liste[aktiv]?.name} · <Link href={`/quiz/?ergebnis=${uebergabe?.s}`}>zum Ergebnis</Link></p>
+                <p className="meta">Anordnung: {liste[aktiv]?.name} · <Link href={`${QUIZ_PFAD}?ergebnis=${uebergabe?.s}`}>zum Ergebnis</Link></p>
               </div>
             )}
             {!uebergabe?.von && <h1 className="detail-titel">{liste[aktiv]?.name ?? 'Dein Wandset'}</h1>}
@@ -133,7 +134,7 @@ export default function WandsetAnsicht() {
             <ul className="wandset-liste">
               {motive.map((m) => (
                 <li key={m.id}>
-                  <Link href={`/motiv/${m.slug}/`}><img src={bildKlein(m)} alt="" width={m.w} height={m.h} /></Link>
+                  <Link href={motivPfad(m.slug)}><img src={bildKlein(m)} alt="" width={m.w} height={m.h} /></Link>
                   <div>
                     <h3>{m.titel}</h3>
                     <p className="meta etikett" style={{ margin: 0 }}>{stilName(m.stil)} · {m.format}</p>

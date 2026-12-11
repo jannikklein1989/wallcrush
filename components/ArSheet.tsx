@@ -14,6 +14,7 @@ import type { Motiv } from '@/lib/typen';
 import { bildGross, bildKlein } from './MotivDetail';
 import { Schliessen } from './Icons';
 import QrCode from './QrCode';
+import { WANDSET_PFAD, motivPfad } from '@/lib/welten/pfade';
 
 type Props = {
   onSchliessen: () => void;
@@ -77,9 +78,9 @@ export default function ArSheet({ onSchliessen, einzelbilder, wandset, startModu
     if (typeof window === 'undefined') return '';
     if (modus === 'set' && wandset) {
       const ids = einzelbilder.map((m) => m.id.replace('poster-', '')).join('.');
-      return `${location.origin}/wandset/?ar=1&m=${ids}&a=${wandset.id}&b=${setBreite}&r=${rahmen}`;
+      return `${location.origin}${WANDSET_PFAD}?ar=1&m=${ids}&a=${wandset.id}&b=${setBreite}&r=${rahmen}`;
     }
-    return `${location.origin}/motiv/${motiv.slug}/?ar=1&g=${kante}&r=${rahmen}`;
+    return `${location.origin}${motivPfad(motiv.slug)}?ar=1&g=${kante}&r=${rahmen}`;
   }, [modus, wandset, einzelbilder, setBreite, motiv, kante, rahmen]);
   const masse = useMemo(() => {
     if (modus === 'set' && wandset) {

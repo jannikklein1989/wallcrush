@@ -1,5 +1,5 @@
 /**
- * Wallcrush Icons, Stil „Chunky Fill“ (Jannik, 8.12.2026).
+ * Livingcrush Icons (aus Wallcrush übernommen), Stil „Chunky Fill“ (Jannik, 8.12.2026).
  * 24er-Raster, gefüllte Flächen mit 2px-Rundungen, Linien 3px mit runden Enden.
  * Farbe immer currentColor (tinte), Pink nur über die Hauptaktion.
  * Ausnahme Zustand: „nicht gemerkt“ = kräftige Kontur, „gemerkt“ = gefüllt.
@@ -164,5 +164,54 @@ export const Rueckgabe = ({ size }: P) => (
   <svg {...svg(size)}>
     <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H8" {...S} />
     <path d="M8 4.5 3.5 9 8 13.5" {...S} />
+  </svg>
+);
+
+/* ---------- Welten (Menü hinter dem Logo, 11.12., erster Vorschlag) ---------- */
+/** Welt „An der Wand“: gerahmtes Bild am Nagel */
+export const WeltWand = ({ size }: P) => (
+  <svg {...svg(size)}>
+    <circle cx="12" cy="2.6" r="1.6" fill="currentColor" />
+    <path d="M6.5 7.5 12 3l5.5 4.5" {...S} strokeWidth={2.2} />
+    <path fillRule="evenodd" fill="currentColor" d="M5 7h14a2.5 2.5 0 0 1 2.5 2.5v9A2.5 2.5 0 0 1 19 21H5a2.5 2.5 0 0 1-2.5-2.5v-9A2.5 2.5 0 0 1 5 7zm.5 3v8h13v-8z" />
+    <path fill="currentColor" d="m7 17 3.2-4 2.3 2.6 1.7-1.7L17 17z" />
+  </svg>
+);
+/** Welt „Im Wohnzimmer“: Sofa */
+export const WeltWohnen = ({ size }: P) => (
+  <svg {...svg(size)} fill="currentColor">
+    <path d="M6.5 5h11A2.5 2.5 0 0 1 20 7.5V10a3.2 3.2 0 0 0-2.6 3.1V14H6.6v-.9A3.2 3.2 0 0 0 4 10V7.5A2.5 2.5 0 0 1 6.5 5z" />
+    <path d="M3.2 11.2a2 2 0 0 1 2 2V15.5h13.6V13.2a2 2 0 1 1 4 0V17.5a2 2 0 0 1-2 2H3.2a2 2 0 0 1-2-2V13.2a2 2 0 0 1 2-2z" />
+    <rect x="4" y="19" width="2.6" height="3" rx="1" />
+    <rect x="17.4" y="19" width="2.6" height="3" rx="1" />
+  </svg>
+);
+/** Welt „Unter freiem Himmel“ (später): Sonne über dem Horizont */
+export const WeltDraussen = ({ size }: P) => (
+  <svg {...svg(size)}>
+    <path fill="currentColor" d="M5.5 16a6.5 6.5 0 0 1 13 0z" />
+    <path d="M12 3.5v2.2M3.6 8.2l1.7 1.5M20.4 8.2l-1.7 1.5M2 20h20" {...S} strokeWidth={2.6} />
+  </svg>
+);
+/** Kleiner Pfeil nach unten: hier klappt etwas auf */
+export const Aufklappen = ({ size }: P) => (
+  <svg {...svg(size)}>
+    <path d="M6 9.5l6 6 6-6" {...S} strokeWidth={3.2} />
+  </svg>
+);
+/** Wand nach einem Teil sortieren: Teil in der Mitte, Passendes darum herum */
+export const Sortieren = ({ size }: P) => (
+  <svg {...svg(size)} fill="currentColor">
+    <rect x="8" y="6.5" width="8" height="11" rx="2" />
+    <rect x="2" y="3" width="4" height="6" rx="1.5" />
+    <rect x="2" y="12" width="4" height="9" rx="1.5" />
+    <rect x="18" y="3" width="4" height="9" rx="1.5" />
+    <rect x="18" y="15" width="4" height="6" rx="1.5" />
+  </svg>
+);
+/** Zum Anfang: Haus-Marke */
+export const Anfang = ({ size }: P) => (
+  <svg {...svg(size)}>
+    <path fill="currentColor" d="M10.6 3.3a2 2 0 0 1 2.8 0l7.1 6.9c.4.4.6.9.6 1.4V19a2.5 2.5 0 0 1-2.5 2.5h-3.1v-6a1.5 1.5 0 0 0-1.5-1.5h-4a1.5 1.5 0 0 0-1.5 1.5v6H5.4A2.5 2.5 0 0 1 2.9 19v-7.4c0-.5.2-1 .6-1.4z" />
   </svg>
 );
