@@ -33,10 +33,11 @@ for (const z of D.zeilen) {
 /* ---------- Vergleich: echte Raumfotos des Händlers ("Looks") mit dessen eigenen Hotspots ---------- */
 const LOOK_KAT = [[/book|frame|stool|pouf/, ''], [/sofa|couch(?! chair)|daybed/, 'sofas'], [/armchair|lounge chair|cocktail chair|couch chair|wing chair/, 'sessel'], [/rug|carpet|runner/, 'teppiche'], [/poster|picture|wall art|print|canvas|painting/, 'bilder'], [/coffee table/, 'couchtische'], [/side table/, 'beistelltische'], [/sideboard/, 'sideboards'], [/floor lamp/, 'stehleuchten'], [/pendant|ceiling/, 'pendelleuchten'], [/table lamp/, 'tischleuchten'], [/vase/, 'vasen']];
 const LOOK_NAME = [[/cushion|pillow/, 'Kissen'], [/throw|blanket|plaid/, 'Decke'], [/candle|lantern/, 'Kerze'], [/pouf|pouffe|stool|bench/, 'Hocker'], [/board|dresser|showcase|console|cabinet/, 'Kommode & Board'], [/shel|bookcase|wardrobe/, 'Regal'], [/mirror/, 'Spiegel'], [/decorative|deco /, 'Deko'], [/chair/, 'Stuhl'], [/table/, 'Tisch'], [/pot|planter|plant|flower/, 'Pflanze & Topf'], [/curtain/, 'Vorhang'], [/book/, 'Buch'], [/bed/, 'Bett'], [/lamp|light/, 'Leuchte'], [/glass|mug|cup|plate|bowl|carafe|tumbler|tableware|cutlery/, 'Geschirr'], [/tray|box|basket|storage/, 'Aufbewahrung']];
-const LOOKS = (D.looks || []).map((l) => ({ slug: l.slug, bild: l.bild, w: l.w, h: l.h, url: D.basis + 'looks/detail/' + l.slug + '/', punkte: (l.punkte || []).map((h) => {
+const tsd = (s) => String(s || '').replace(/^(\d+)(\d{3})(,\d+)?$/, '$1.$2$3');
+const LOOKS = (D.looks || []).map((l) => ({ slug: l.slug, raum: l.raum || 'Wohnzimmer', bild: l.bild, w: l.w, h: l.h, url: D.basis + 'looks/detail/' + l.slug + '/', punkte: (l.punkte || []).map((h) => {
   const en = (h.en || '').toLowerCase(), kat = (LOOK_KAT.find(([re]) => re.test(en)) || [])[1] || '';
   const name = kat ? KAT[kat].eins : ((LOOK_NAME.find(([re]) => re.test(en)) || [])[1] || 'Deko');
-  return { t: h.t, l: h.l, p: { id: h.slug, slug: h.slug, kat, name, titel: h.titel, marke: h.marke || D.haendler, preis: h.preis, alt: h.alt || '', url: D.basis + h.slug + '.html' } };
+  return { t: h.t, l: h.l, p: { id: h.slug, slug: h.slug, kat, name, titel: h.titel, marke: h.marke || D.haendler, preis: tsd(h.preis), alt: tsd(h.alt), url: D.basis + h.slug + '.html' } };
 }) })).filter((l) => l.bild && l.punkte.length);
 const nameVon = (p) => p.name || (KAT[p.kat] || {}).eins || 'Produkt';
 
@@ -180,8 +181,8 @@ const VORLAGE = {
 };
 
 /* Würfelt ein ganzes Haus: etagen[][] mit Räumen. Jeder Raum = Vorlage + Stilfamilie + Slots mit Produkten. */
-function wuerfle(fokus, seed, opt = {}) {
-  const rng = zufall(seed), etagenZahl = opt.etagen || 5, breite = opt.breite || 13.2;
+/* Kartenstapel je Kategorie: Fokus-Produkte der Reihe nach, Begleiter passend zur Stilfamilie */
+function stapel(fokus, rng) {
   const decks = {}; const zeiger = {};
   for (const k of Object.keys(P)) { decks[k] = misch(P[k], rng); zeiger[k] = 0; }
   const fokusKats = fokus === 'alle' ? FOKUS.filter((k) => P[k]) : [fokus];
@@ -192,6 +193,12 @@ function wuerfle(fokus, seed, opt = {}) {
     for (let i = 0; i < Math.min(6, d.length); i++) { const p = d[i]; if (p === raum.fokus || raum.teile.some((t) => t.p === p)) continue; let w = rng() * 1.2; if (fam.toene.includes(p.ton)) w += p.ton === raum.fokus.ton ? 2.4 : 2; else w -= 2; if (kat === 'teppiche' && Math.abs(lum(p.avg) - lum(BODEN[raum.boden])) < 30) w -= 1.5; if (w > bw) { bw = w; best = i; } }
     if (best < 0) return null; const p = d.splice(best, 1)[0]; d.push(p); return p;
   };
+  return { fokusKats, naechsterFokus, zieh };
+}
+
+function wuerfle(fokus, seed, opt = {}) {
+  const rng = zufall(seed), etagenZahl = opt.etagen || 5, breite = opt.breite || 13.2;
+  const { fokusKats, naechsterFokus, zieh } = stapel(fokus, rng);
   const etagen = []; let nr = 0;
   const videoEtage = Math.floor(rng() * etagenZahl);
   for (let e = 0; e < etagenZahl; e++) {
@@ -214,12 +221,20 @@ function wuerfleLooks(fokus, seed, opt = {}) {
   let pool = finde(fokus === 'alle' ? FOKUS : [fokus]), ersatz = false;
   if (!pool.length) { pool = finde(FOKUS); ersatz = true; }
   if (!pool.length) return null;
-  pool = pool.slice(0, 20);
-  const zahl = Math.max(1, Math.round(pool.length / 4)), reihen = Array.from({ length: zahl }, () => ({ r: [], b: 0 }));
-  pool.sort((a, b) => b.l.w / b.l.h - a.l.w / a.l.h).forEach((x) => { const z = reihen.reduce((m, q) => (q.b < m.b ? q : m)); const Wm = (HM * x.l.w / x.l.h); z.r.push({ typ: 'look', look: x.l, hot: x.hot, fokus: x.hot.p, Wm, vorlage: 'Westwing-Foto' }); z.b += Wm; });
-  const breite = Math.max(...reihen.map((z) => z.b + (z.r.length - 1) * wand)); let nr = 0;
-  const etagen = reihen.map((z, e) => { const f = (breite - (z.r.length - 1) * wand) / z.b; return misch(z.r, rng).map((r, i) => { r.Wm *= f; r.etage = zahl - e; r.nr = i + 1; r.id = 'l' + (nr++); return r; }); });
-  return { fokus, seed, etagen, breite, fotos: true, ersatz };
+  pool = pool.slice(0, opt.max || 28);
+  const zahl = Math.max(1, Math.round(pool.length / 4)), reihen = Array.from({ length: zahl }, () => ({ r: [], b: 0, fest: 0 }));
+  // Mischung: je Etage ein gewürfelter Baukasten-Raum, dazu einmal die Video-Zelle
+  const S = opt.mix ? stapel(fokus === 'alle' || P[fokus] ? fokus : 'alle', rng) : null;
+  if (S && opt.video !== false && zahl > 1) { const z = reihen[Math.floor(rng() * zahl)], v = baueVideo({ typ: 'video', Wm: 1.75 }, rng); z.r.push(v); z.fest += v.Wm; }
+  pool.sort((a, b) => b.l.w / b.l.h - a.l.w / a.l.h).forEach((x) => { const z = reihen.reduce((m, q) => (q.b + q.fest < m.b + m.fest ? q : m)); const Wm = (HM * x.l.w / x.l.h); z.r.push({ typ: 'look', look: x.l, hot: x.hot, fokus: x.hot.p, Wm, vorlage: 'Westwing-Foto · ' + x.l.raum }); z.b += Wm; });
+  const voll = reihen.filter((z) => z.b > 0), n = voll.length;
+  if (S) voll.forEach((z) => { z.typ = wahl(S.fokusKats, rng); z.waende = z.r.length * wand; });
+  // Hausbreite so wählen, dass jeder Baukasten-Raum mindestens seine kleinste Vorlagen-Breite bekommt
+  const breite = S ? Math.max(...voll.map((z) => z.b + z.fest + z.waende + VORLAGE[z.typ].W[0])) : Math.max(...voll.map((z) => z.b + z.fest + (z.r.length - 1) * wand));
+  if (S) voll.forEach((z) => { const v = VORLAGE[z.typ], Wm = Math.min(v.W[1] * 1.12, breite - z.b - z.fest - z.waende), r = baueRaum({ typ: z.typ, Wm }, rng, S.naechsterFokus(z.typ), S.zieh); z.r.push(r); z.fest += Wm; });
+  let nr = 0;
+  const etagen = voll.map((z, e) => { const f = (breite - z.fest - (z.r.length - 1) * wand) / z.b; return misch(z.r, rng).map((r, i) => { if (r.typ === 'look') r.Wm *= f; r.etage = n - e; r.nr = i + 1; r.id = 'l' + (nr++); return r; }); });
+  return { fokus, seed, etagen, breite, fotos: true, mix: !!opt.mix, ersatz };
 }
 
 function baueVideo(r, rng) {

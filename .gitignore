@@ -9,3 +9,4 @@ public/ar/
 
 # Raum-Test: Händlerdaten bleiben außerhalb des öffentlichen Repos
 data/raum-test/*.psv
+public/raum-test/looks.enc

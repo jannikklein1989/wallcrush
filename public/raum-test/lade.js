@@ -6,7 +6,7 @@
   const bytes = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
   const skript = (src) => new Promise((ok, fehler) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = fehler; document.body.append(s); });
   const merke = (v) => { try { if (v === undefined) return localStorage.getItem(MERK); localStorage.setItem(MERK, v); } catch { return null; } };
-  let paket = null;
+  let paket = null, aktiv = null;
   async function entsperre(code) {
     if (!code) return false;
     try {
@@ -14,10 +14,25 @@
       const key = await crypto.subtle.importKey('raw', bytes(code.trim()), 'AES-GCM', false, ['decrypt']);
       const klar = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: paket.subarray(0, 12) }, key, paket.subarray(12));
       window.WW_DATEN = JSON.parse(new TextDecoder().decode(klar));
-      merke(code.trim()); return true;
+      aktiv = code.trim(); merke(aktiv); return true;
     } catch { return false; }
   }
-  async function starte() { leer.hidden = true; await skript('kern.js'); await skript('app.js'); }
+  // Beim Build frisch eingelesene Raumfotos (looks.enc). Fehlt die Datei, bleibt es bei denen aus daten.enc.
+  async function mehrLooks() {
+    try {
+      const [a, b] = await Promise.all([fetch('schluessel.enc', { cache: 'no-cache' }), fetch('looks.enc', { cache: 'no-cache' })]);
+      if (!a.ok || !b.ok) return;
+      const aes = (roh) => crypto.subtle.importKey('raw', roh, 'AES-GCM', false, ['decrypt']);
+      const auf = async (key, paket) => crypto.subtle.decrypt({ name: 'AES-GCM', iv: paket.subarray(0, 12) }, key, paket.subarray(12));
+      const privat = await crypto.subtle.importKey('pkcs8', await auf(await aes(bytes(aktiv)), bytes((await a.text()).trim())), { name: 'RSA-OAEP', hash: 'SHA-256' }, false, ['decrypt']);
+      const p = JSON.parse(await b.text());
+      const klar = JSON.parse(new TextDecoder().decode(await auf(await aes(await crypto.subtle.decrypt({ name: 'RSA-OAEP' }, privat, bytes(p.k))), bytes(p.d))));
+      if (!klar.looks || klar.looks.length < 8) return;
+      const D = window.WW_DATEN, da = new Set(klar.looks.map((l) => l.slug));
+      D.looks = klar.looks.concat((D.looks || []).filter((l) => !da.has(l.slug))); D.looksStand = klar.stand;
+    } catch { /* bleibt bei den mitgelieferten Looks */ }
+  }
+  async function starte() { leer.hidden = true; await mehrLooks(); await skript('kern.js'); await skript('app.js'); }
   const ausLink = new URLSearchParams(location.hash.slice(1)).get('k');
   if (await entsperre(ausLink) || await entsperre(merke())) return starte();
   // Kein gültiger Code: nachfragen

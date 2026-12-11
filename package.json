@@ -6,7 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "npx serve out",
-    "prebuild": "node scripts/ar-glbs.mjs"
+    "prebuild": "node scripts/ar-glbs.mjs && node scripts/raum-test-looks.mjs"
   },
   "dependencies": {
     "@google/model-viewer": "^4.4.0",

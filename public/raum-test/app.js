@@ -6,7 +6,7 @@ const $ = (s, r = document) => r.querySelector(s);
 const RH = 800, WANDST = 64, AUSSEN = 104, DECKE = 104, DACH = 300, SOCKEL = 170;
 const url = new URLSearchParams(location.search);
 const merke = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { return null; } };
-const Z = { fokus: null, anordnung: url.get('a') || merke('wc-raum-anordnung') || 'haus', raumart: (url.get('r') || merke('wc-raum-art')) === 'fotos' && LOOKS.length ? 'fotos' : 'baukasten', seed: Number(url.get('seed')) || (Date.now() % 2147483647), haus: null, flaeche: null, liste: [] };
+const Z = { fokus: null, anordnung: url.get('a') || merke('wc-raum-anordnung') || 'haus', raumart: !LOOKS.length ? 'baukasten' : (['mix', 'fotos', 'baukasten'].includes(url.get('r') || merke('wc-raum-art2')) ? (url.get('r') || merke('wc-raum-art2')) : 'mix'), seed: Number(url.get('seed')) || (Date.now() % 2147483647), haus: null, flaeche: null, liste: [] };
 const flaeche = $('#flaeche'), mini = $('#mini'), zoomknopf = $('#k-zoom'), ansicht = $('#ansicht');
 
 if (!D.zeilen.length) { $('#leer').hidden = false; $('#einstieg').hidden = true; return; }
@@ -29,13 +29,13 @@ function setzeFokus(kat, neuWuerfeln) {
   if (neuWuerfeln) Z.seed = (Z.seed * 16807 + 12345) % 2147483647;
   Z.fokus = kat; $('#einstieg').hidden = true; schliesse();
   document.querySelectorAll('.chip').forEach((c) => c.setAttribute('aria-pressed', c.dataset.k === kat));
-  Z.haus = (Z.raumart === 'fotos' && wuerfleLooks(kat, Z.seed, { wand: WANDST / U })) || wuerfle(kat, Z.seed, { wand: WANDST / U });
+  Z.haus = (Z.raumart !== 'baukasten' && wuerfleLooks(kat, Z.seed, { wand: WANDST / U, mix: Z.raumart === 'mix' })) || wuerfle(kat, Z.seed, { wand: WANDST / U });
   Z.liste = Z.haus.etagen.flat();
   zeige();
 }
 $('#k-wuerfel').onclick = () => setzeFokus(Z.fokus || 'alle', true);
-$('#raumart').onclick = (e) => { const b = e.target.closest('button'); if (!b || b.disabled) return; Z.raumart = b.dataset.r; merke('wc-raum-art', Z.raumart); setzeFokus(Z.fokus || 'alle'); };
-if (!LOOKS.length) { const b = $('#raumart [data-r=fotos]'); b.disabled = true; b.title = 'Keine Fotos im Datensatz'; }
+$('#raumart').onclick = (e) => { const b = e.target.closest('button'); if (!b || b.disabled) return; Z.raumart = b.dataset.r; merke('wc-raum-art2', Z.raumart); setzeFokus(Z.fokus || 'alle'); };
+if (!LOOKS.length) document.querySelectorAll('#raumart [data-r=fotos], #raumart [data-r=mix]').forEach((b) => { b.disabled = true; b.title = 'Keine Fotos im Datensatz'; });
 $('#anordnung').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; Z.anordnung = b.dataset.a; merke('wc-raum-anordnung', Z.anordnung); zeige(); };
 
 /* ---------- Beobachter: Räume erst füllen, wenn sie in die Nähe kommen ---------- */
@@ -45,7 +45,7 @@ const schildText = (r) => r.typ === 'video' ? `<b>${r.etage}.${r.nr}</b><span cl
 
 function zeige() {
   document.querySelectorAll('#anordnung button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.a === Z.anordnung));
-  document.querySelectorAll('#raumart button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.r === (Z.haus.fotos ? 'fotos' : 'baukasten')));
+  document.querySelectorAll('#raumart button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.r === (Z.haus.fotos ? (Z.haus.mix ? 'mix' : 'fotos') : 'baukasten')));
   document.body.classList.toggle('wisch-an', Z.anordnung === 'wisch');
   flaeche.textContent = ''; flaeche.className = 'flaeche'; document.querySelector('.wisch')?.remove(); document.querySelector('.wisch-lage')?.remove();
   if (Z.flaeche) { Z.flaeche.aus(); Z.flaeche = null; }
