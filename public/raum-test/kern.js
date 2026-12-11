@@ -164,7 +164,7 @@ async function freistellen(p, W) {
 }
 
 /* ---------- Texturen (einmal erzeugt) ---------- */
-const texLager = {};
+const texLager = {}, texCanvas = {};
 function textur(name) {
   if (texLager[name]) return texLager[name];
   const c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d'); const r = zufall(name.length * 7919 + name.charCodeAt(0));
@@ -181,6 +181,7 @@ function textur(name) {
   else if (name === 'stein') { for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { x.fillStyle = rgb(BODEN.stein, .95 + r() * .1); x.fillRect(i * 128, j * 128, 128, 128); } for (let i = 0; i < 500; i++) { const v = r() < .5; x.fillStyle = `rgba(${v ? 255 : 60},${v ? 255 : 54},${v ? 255 : 48},${.02 + r() * .035})`; const s = 8 + r() * 50; x.beginPath(); x.ellipse(r() * 512, r() * 512, s, s * (.2 + r() * .4), r() * 3, 0, 7); x.fill(); } x.fillStyle = 'rgba(90,84,76,.55)'; for (let i = 0; i < 4; i++) { x.fillRect(i * 128, 0, 1.5, 512); x.fillRect(0, i * 128, 512, 1.5); } }
   else { const b = BODEN[name] || BODEN.eiche; const B = 22; // Dielen laufen in die Tiefe
     for (let X = 0; X < 512; X += B) { let Y = -r() * 200; while (Y < 512) { const len = 150 + r() * 210, f = .9 + r() * .2; x.fillStyle = rgb(b, f); x.fillRect(X, Y, B, len); x.fillStyle = 'rgba(0,0,0,.2)'; x.fillRect(X, Y + len - 1, B, 1.2); for (let k = 0; k < 3; k++) { x.fillStyle = `rgba(${r() < .5 ? 0 : 255},${r() < .5 ? 0 : 255},${r() < .5 ? 0 : 200},${.03 + r() * .04})`; x.fillRect(X + r() * B, Y, 1 + r() * 2, len); } Y += len; } x.fillStyle = 'rgba(0,0,0,.22)'; x.fillRect(X, 0, 1, 512); x.fillStyle = 'rgba(255,255,255,.08)'; x.fillRect(X + 1, 0, 1, 512); } }
+  texCanvas[name] = c;
   return (texLager[name] = c.toDataURL(name === 'korn' || name === 'putz' ? 'image/png' : 'image/jpeg', .85));
 }
 
@@ -358,10 +359,30 @@ const VARIANTEN = (() => {
   return out;
 })();
 
+/* Perspektive ohne 3D-Ebenen im Browser: ein flaches Bild (Boden, Teppich) wird Zeile für Zeile ins Trapez gezeichnet.
+   Grund: viele 3D-verzerrte Elemente sprengen in der Übersicht den Grafikspeicher, Räume blieben dann leer. */
+function perspektive(src, sw, sh, K, xa, xb, zF, zN, l, w) {
+  const y0 = K.Y(0, zF), y1 = K.Y(0, zN), h = Math.max(1, Math.round(y1 - y0)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = h;
+  const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; const vVon = (y) => { const z = Math.max(zN, Math.min(zF, K.Z(y))); return [(zF - z) / (zF - zN), z]; };
+  for (let i = 0; i < h; i++) { const [v, z] = vVon(y0 + i + .5), [v2] = vVon(y0 + i + 1.5), xl = K.X(xa, z) - l, xr = K.X(xb, z) - l; x.drawImage(src, 0, Math.min(sh - 1, v * sh), sw, Math.max(.6, (v2 - v) * sh), xl, i, xr - xl, 1.03); }
+  return c;
+}
+const bodenLager = {};
+function bodenBild(name, K) {
+  if (bodenLager[name]) return bodenLager[name]; textur(name);
+  const TP = 128, sw = Math.round(K.Wm * TP), sh = Math.round(K.Dm * TP), q = document.createElement('canvas'); q.width = sw; q.height = sh; const qx = q.getContext('2d'); qx.fillStyle = qx.createPattern(texCanvas[name], 'repeat'); qx.fillRect(0, 0, sw, sh);
+  return (bodenLager[name] = perspektive(q, sw, sh, K, 0, K.Wm, K.Dm, 0, 0, K.W).toDataURL('image/jpeg', .86));
+}
+function liegend(b, K, xa, xb, zF, zN) { // Teppich: Draufsicht-Foto flach auf den Boden legen
+  const key = [xa, xb, zF, zN].map((v) => v.toFixed(3)).join(); b.lieg = b.lieg || {};
+  return b.lieg[key] || (b.lieg[key] = (async () => { const im = new Image(); im.src = b.url; await im.decode(); const l = Math.floor(K.X(xa, zN)), w = Math.ceil(K.X(xb, zN)) - l, c = perspektive(im, b.w, b.h, K, xa, xb, zF, zN, l, w);
+    const blob = await new Promise((r) => c.toBlob(r, 'image/webp', .9)); return { url: blob ? URL.createObjectURL(blob) : c.toDataURL(), l, t: K.Y(0, zF), w: c.width, h: c.height }; })());
+}
+
 function kameraE(r) {
   const W = E.B, H = HM * U, ub = W / E.Wr, wandH = H * E.wandAnteil, Yh = wandH - E.auge * ub, sv = (H - Yh) / (E.auge * ub), Dm = E.D, d = Dm / (sv - 1);
   const sN = (z) => (d + Dm) / (d + z); // 1 an der Rückwand, größer nach vorn
-  return { Wm: E.Wr, Dm, W, H, ub, wandH, hm: wandH / ub, k: ub / U, s: (z) => ub * sN(z) / U, X: (x, z) => W / 2 + (x - E.Wr / 2) * ub * sN(z), Y: (y, z) => Yh - (y - E.auge) * ub * sN(z) };
+  return { Wm: E.Wr, Dm, W, H, ub, wandH, hm: wandH / ub, k: ub / U, Z: (y) => (d + Dm) * E.auge * ub / (y - Yh) - d, s: (z) => ub * sN(z) / U, X: (x, z) => W / 2 + (x - E.Wr / 2) * ub * sN(z), Y: (y, z) => Yh - (y - E.auge) * ub * sN(z) };
 }
 
 /* Haus aus lauter gleichen Räumen: Raster mit dünnen Wänden. Jeder Raum zeigt ein anderes Fokus-Produkt. */
@@ -414,8 +435,7 @@ function zeichneEbene(r) {
   }
   else if (v.muster === 'kassette') { const n = 3, rand = m(.22), bw = (W - rand * (n + 1)) / n; for (let i = 0; i < n; i++) { const x = rand + i * (bw + rand); kind('e-rahmen', `left:${x}px;top:${m(.2)}px;width:${bw}px;height:${wandH - m(1.32)}px`); kind('e-rahmen', `left:${x}px;top:${wandH - m(.98)}px;width:${bw}px;height:${m(.72)}px`); } }
   // Boden: Textur perspektivisch auf den Streifen unter der Wand
-  const TP = 128, bw = K.Wm * TP, bh = K.Dm * TP;
-  const boden = el('div', 'boden', `width:${bw}px;height:${bh}px;background-image:url(${textur(v.boden)});transform:${viereck(bw, bh, [[K.X(0, K.Dm), wandH], [K.X(K.Wm, K.Dm), wandH], [K.X(K.Wm, 0), H], [K.X(0, 0), H]])}`);
+  const boden = el('div', 'e-boden', `top:${wandH}px;height:${H - wandH}px;background-image:url(${bodenBild(v.boden, K)})`);
   const sh = m(.09);
   buehne.append(wand, el('div', 'e-licht', `height:${wandH}px`), boden, el('div', 'e-bodenlicht', `top:${wandH}px`), el('div', 'e-sockel', `top:${wandH - sh}px;height:${sh}px`));
   const lage = el('div', 'lage'); buehne.append(lage); buehne._lage = lage;
@@ -522,7 +542,8 @@ function fuelleRaum(buehne, gross) {
   const r = buehne._raum, K = buehne._K; if (r.typ === 'video') return (buehne._voll = Promise.resolve());
   if (r.typ === 'look') { buehne._img.onload = () => buehne.classList.add('fertig'); buehne._img.src = r.look.bild + '?w=' + (gross ? 1100 : 600) + '&fm=webp&q=74'; return (buehne._voll = Promise.resolve()); }
   const aufl = (t) => (t.rolle === 'fokus' ? (gross ? 640 : 400) : (gross ? 400 : 260));
-  return (buehne._voll = Promise.all(r.teile.map((t) => schneide(t.p, aufl(t)).catch(() => null))).then((bilder) => {
+  return (buehne._voll = Promise.all(r.teile.map((t) => schneide(t.p, aufl(t)).catch(() => null))).then(async (bilder) => {
+    const lieg = await Promise.all(r.teile.map((t, i) => { const b = bilder[i]; if (!r.variante || t.art !== 'teppich' || !b) return null; const tiefe = Math.min(t.w * b.h / b.w, r.Dm - .5); return liegend(b, K, t.x - t.w / 2, t.x + t.w / 2, Math.min(r.Dm - .12, t.zc + tiefe / 2), Math.max(.12, t.zc - tiefe / 2)).catch(() => null); }));
     const frag = document.createDocumentFragment(), glut = document.createDocumentFragment(); r.punkte = [];
     r.teile.forEach((t, i) => {
       const b = bilder[i]; if (!b) { t.box = null; return; }
@@ -532,6 +553,8 @@ function fuelleRaum(buehne, gross) {
         const sc = K.k * U, ar = b.h / b.w; let w = t.rolle === 'fokus' ? t.wziel : Math.min(t.w || t.wziel, t.wziel * 1.15); w = Math.max(w, t.wziel * .7); w = Math.min(w, t.wmax); let h = w * ar; if (h > t.hmax) { h = t.hmax; w = h / ar; }
         const pw = w * sc, ph = h * sc, cx = K.X(t.x, r.Dm), cy = K.Y(t.unten != null ? t.unten + h / 2 : t.yc, r.Dm);
         box = { l: cx - pw / 2, t: cy - ph / 2, w: pw, h: ph }; img.style.cssText = `left:${box.l}px;top:${box.t}px;width:${pw}px;height:${ph}px`; img.classList.add('haengt'); zi = 10;
+      } else if (t.art === 'teppich' && r.variante) { // Ebenen-Raum: fertig verzerrtes Bild, keine 3D-Ebene
+        const g = lieg[i]; if (!g) { t.box = null; return; } img.src = g.url; img.style.cssText = `left:${g.l}px;top:${g.t}px;width:${g.w}px;height:${g.h}px`; zi = 20; box = { l: g.l, t: g.t, w: g.w, h: g.h, teppich: true };
       } else if (t.art === 'teppich') { // liegt auf dem Boden: perspektivisch verzerrt
         const tiefe = Math.min(t.w * b.h / b.w, r.Dm - .5), z1 = Math.min(r.Dm - .12, t.zc + tiefe / 2), z2 = Math.max(.12, t.zc - tiefe / 2), xa = t.x - t.w / 2, xb = t.x + t.w / 2;
         const q = [[K.X(xa, z1), K.Y(0, z1)], [K.X(xb, z1), K.Y(0, z1)], [K.X(xb, z2), K.Y(0, z2)], [K.X(xa, z2), K.Y(0, z2)]];

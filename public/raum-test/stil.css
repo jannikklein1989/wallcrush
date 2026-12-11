@@ -21,7 +21,8 @@ button { font:inherit; color:inherit; cursor:pointer; }
 /* ---------- Fläche zum Ziehen ---------- */
 .flaeche { position:fixed; inset:0; overflow:hidden; touch-action:none; cursor:grab; user-select:none; -webkit-user-select:none; }
 .flaeche.zieht { cursor:grabbing; }
-.welt { position:absolute; left:0; top:0; transform-origin:0 0; will-change:transform; }
+.welt { position:absolute; left:0; top:0; transform-origin:0 0; }
+.flaeche.zieht .welt { will-change:transform; }
 
 /* ---------- Bühne = ein Raum (immer 800 px hoch, wird skaliert) ---------- */
 .buehne { position:relative; overflow:hidden; background:#cfc8bc; contain:layout paint; }
@@ -196,3 +197,4 @@ body.wisch-an .mini, body.wisch-an .zoomknopf { display:none; }
 .pruef figure { margin:0; background:#b9b3a9; height:128px; position:relative; }
 .pruef img { position:absolute; inset:6px 6px 22px; width:calc(100% - 12px); height:calc(100% - 28px); object-fit:contain; }
 .pruef figcaption { position:absolute; left:6px; bottom:3px; font:12px var(--mono); color:#161514; }
+.e-boden { position:absolute; left:0; right:0; background-size:100% 100%; }
