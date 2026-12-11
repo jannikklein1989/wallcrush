@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Wallcrush · Raum-Test</title>
+<link rel="icon" href="/favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="stil.css">
+</head>
+<body>
+<header class="kopf">
+  <div class="kopf-zeile">
+    <span class="logo">wallcrush</span><span class="test-marke">Raum-Test</span>
+    <button class="rund" id="k-wuerfel" type="button" aria-label="Räume neu würfeln" title="Neu würfeln"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="8.5" cy="8.5" r="1.6"/><circle cx="15.5" cy="15.5" r="1.6"/><circle cx="15.5" cy="8.5" r="1.6"/><circle cx="8.5" cy="15.5" r="1.6"/></svg></button>
+  </div>
+  <nav class="fokus-leiste" id="fokus-leiste" aria-label="Fokus wählen"></nav>
+</header>
+
+<main id="flaeche" class="flaeche" aria-label="Räume"></main>
+<div id="mini" class="mini" aria-hidden="true"></div>
+<button id="k-zoom" class="zoomknopf" type="button">Übersicht</button>
+
+<footer class="testleiste" aria-label="Test: Räume und Anordnung">
+  <div class="tl-reihe">
+    <span class="tl-titel">Räume</span>
+    <div class="tl-wahl" id="raumart">
+      <button type="button" data-r="baukasten">Baukasten mit Slots</button>
+      <button type="button" data-r="fotos">Echte Westwing-Fotos</button>
+    </div>
+  </div>
+  <div class="tl-reihe">
+    <span class="tl-titel">Anordnung</span>
+    <div class="tl-wahl" id="anordnung">
+      <button type="button" data-a="haus">A · Haus</button>
+      <button type="button" data-a="galerie">B · Galerie</button>
+      <button type="button" data-a="wisch">C · Wischen</button>
+    </div>
+  </div>
+</footer>
+
+<section id="einstieg" class="einstieg">
+  <div class="einstieg-innen">
+    <p class="mono">Wallcrush · Raum-Test mit Westwing-Produkten</p>
+    <h1>Worauf hast du gerade ein Auge?</h1>
+    <p class="einstieg-text">Wähl deinen Fokus. Danach läufst du durch ein Haus voller Räume, in denen genau das im Mittelpunkt steht. Alles andere im Raum ist nur ein kleiner Punkt zum Antippen.</p>
+    <div class="kacheln" id="kacheln"></div>
+    <p class="quelle">Test ohne Partner-Links. Produktbilder und Preise: Westwing, Stand <span id="stand"></span>. Bilder gehören Westwing und werden nur verlinkt.</p>
+  </div>
+</section>
+
+<section id="ansicht" class="ansicht" hidden aria-label="Raumansicht"></section>
+<div id="leer" class="leer" hidden></div>
+
+<script src="lade.js"></script>
+</body>
+</html>

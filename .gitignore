@@ -6,3 +6,6 @@ next-env.d.ts
 .DS_Store
 .vercel
 public/ar/
+
+# Raum-Test: Händlerdaten bleiben außerhalb des öffentlichen Repos
+data/raum-test/*.psv
