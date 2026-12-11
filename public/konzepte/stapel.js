@@ -61,8 +61,10 @@ const lage = new Map();
 function legeAus(neu) {
   const zahl = {}; for (const p of stapel) {
     if (lage.has(p) && !neu) continue; const [cx, cy, w, h, z] = ZONE[p.kat], i = zahl[p.kat] = (zahl[p.kat] || 0) + (lage.has(p) && !neu ? 0 : 1), schon = stapel.filter((q) => q.kat === p.kat && lage.has(q) && q !== p).length, k = neu ? i - 1 : schon;
-    const seite = k % 2 ? -1 : 1, schritt = Math.ceil(k / 2), f = k ? .86 : 1;
-    lage.set(p, { x: K.klemm(cx + seite * schritt * w * .62 - w * f / 2, 0, 1 - w * f), y: K.klemm(cy + schritt * .03 - h * f / 2, 0, 1 - h * f), w: w * f, h: h * f, z: z * 10 + k });
+    /* Am Rand weichen weitere Stücke nur zur Mitte hin aus, sonst lägen sie genau übereinander. */
+    const rand = cx < .3 ? 1 : cx > .7 ? -1 : 0, seite = rand || (k % 2 ? -1 : 1), schritt = rand ? k : Math.ceil(k / 2), f = k ? .86 : 1;
+    const breit = w > .4; /* breite Stücke (Sofa, Teppich) staffeln sich schräg nach unten statt zur Seite */
+    lage.set(p, { x: K.klemm(cx + seite * schritt * w * (breit ? .2 : .62) - w * f / 2, 0, 1 - w * f), y: K.klemm(cy + (breit ? k * .075 : schritt * .03) - h * f / 2, 0, 1 - h * f), w: w * f, h: h * f, z: z * 10 + k });
   }
 }
 function oeffneZimmer() {
