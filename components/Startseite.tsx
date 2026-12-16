@@ -24,19 +24,20 @@ type Feld = {
   r: number; // Zeile 0…2
   name: string; // für Pfeile und Mini-Karte
   farbe: string;
+  stoff: string; // Material-Oberfläche als Hintergrund (public/texturen/<stoff>.jpg)
   welt?: 'wall' | 'living' | 'outdoor';
 };
 
 const FELDER: Feld[] = [
-  { id: 'stil', c: 0, r: 0, name: 'Find your style', farbe: '#0f3a2d' },
-  { id: 'so', c: 1, r: 0, name: 'So läuft’s', farbe: '#023327' },
-  { id: 'ehrlich', c: 2, r: 0, name: 'Ehrlich gesagt', farbe: '#0a2e24' },
-  { id: 'wall', c: 0, r: 1, name: 'wallcrush', farbe: '#4a1c33', welt: 'wall' },
-  { id: 'start', c: 1, r: 1, name: 'Start', farbe: '#003427' },
-  { id: 'living', c: 2, r: 1, name: 'livingcrush', farbe: '#013d2c', welt: 'living' },
-  { id: 'konto', c: 0, r: 2, name: 'Ohne Konto', farbe: '#0a2e24' },
-  { id: 'outdoor', c: 1, r: 2, name: 'outdoorcrush', farbe: '#102c45', welt: 'outdoor' },
-  { id: 'insta', c: 2, r: 2, name: 'Instagram', farbe: '#0a2e24' },
+  { id: 'stil', c: 0, r: 0, name: 'Find your style', farbe: '#0f3a2d', stoff: 'tapete' },
+  { id: 'so', c: 1, r: 0, name: 'So läuft’s', farbe: '#023327', stoff: 'eiche' },
+  { id: 'ehrlich', c: 2, r: 0, name: 'Ehrlich gesagt', farbe: '#0a2e24', stoff: 'filz' },
+  { id: 'wall', c: 0, r: 1, name: 'wallcrush', farbe: '#4a1c33', stoff: 'samt', welt: 'wall' },
+  { id: 'start', c: 1, r: 1, name: 'Start', farbe: '#003427', stoff: 'leinen' },
+  { id: 'living', c: 2, r: 1, name: 'livingcrush', farbe: '#013d2c', stoff: 'leder', welt: 'living' },
+  { id: 'konto', c: 0, r: 2, name: 'Ohne Konto', farbe: '#0a2e24', stoff: 'boucle' },
+  { id: 'outdoor', c: 1, r: 2, name: 'outdoorcrush', farbe: '#102c45', stoff: 'rattan', welt: 'outdoor' },
+  { id: 'insta', c: 2, r: 2, name: 'Instagram', farbe: '#0a2e24', stoff: 'terrazzo' },
 ];
 const feldAn = (c: number, r: number) => FELDER.find((f) => f.c === c && f.r === r);
 const START = feldAn(1, 1)!;
@@ -86,6 +87,17 @@ export default function Startseite() {
     };
     anim.current = requestAnimationFrame(schritt);
   }, [setze]);
+
+  // Welche Felder ihre Oberfläche schon laden dürfen: das aktuelle und seine direkten Nachbarn
+  const [geladen, setGeladen] = useState<Set<string>>(() => new Set());
+  useEffect(() => {
+    if (!feld) return;
+    setGeladen((alt) => {
+      const neu = new Set(alt);
+      FELDER.forEach((f) => { if (Math.abs(f.c - feld.c) + Math.abs(f.r - feld.r) <= 1) neu.add(f.id); });
+      return neu.size === alt.size ? alt : neu;
+    });
+  }, [feld]);
 
   // Größe messen (echte Bildschirmhöhe, auch mit Safari-Leisten) und am Feld halten
   useEffect(() => {
@@ -223,7 +235,13 @@ export default function Startseite() {
             key={f.id}
             id={`feld-${f.id}`}
             className={`start-feld feld-${f.id}${f.welt ? ' ist-welt' : ''}${f === feld ? ' aktiv' : ''}`}
-            style={{ left: `calc(${f.c} * var(--fw))`, top: `calc(${f.r} * var(--fh))`, background: f.farbe }}
+            style={{
+              left: `calc(${f.c} * var(--fw))`,
+              top: `calc(${f.r} * var(--fh))`,
+              backgroundColor: f.farbe,
+              // Oberfläche erst laden, wenn das Feld oder ein Nachbar dran ist (spart Daten beim Einstieg von Instagram)
+              backgroundImage: geladen.has(f.id) ? `url(/texturen/${f.stoff}.jpg)` : undefined,
+            }}
             aria-hidden={f !== feld}
             aria-label={f.name}
           >
