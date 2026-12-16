@@ -2,7 +2,7 @@
 /**
  * Startseite von Livingcrush (16.12.2026, erster Vorschlag): ein Canvas aus 3 × 3 Feldern, in jede Richtung ziehbar.
  * In der Mitte steht, wofür die Seite steht. Oben „So läuft’s“, links Wallcrush, rechts Livingcrush Wohnen,
- * unten Outdoorcrush (ab Frühjahr). In den Ecken kurze Erklärungen (warum anders, wie wir Geld verdienen, kein Login, Instagram).
+ * unten Outdoorcrush (ab Frühjahr). In den Ecken kurze Erklärungen (oben links „Find your style“ als Stil-Test, wie wir Geld verdienen, kein Login, Instagram).
  * Bewusst ohne Produkte auf der Fläche. Erst wenn man in einer Welt-Zone stehen bleibt, poppt eine Karte mit
  * Claim, 3 Lieblingen und „Betreten“ auf. Die Ansicht rastet immer auf ein Feld ein, damit sich niemand verirrt.
  * Mit #wall, #living, #outdoor, #so öffnet die Seite direkt auf der Zone (z. B. für die Instagram-Bio).
@@ -13,7 +13,8 @@ import { BELIEBT } from '@/lib/beliebt';
 import { MOTIVE } from '@/lib/daten';
 import type { Teil } from '@/lib/motor/typen';
 import { INSTAGRAM_URL } from '@/lib/sozial';
-import { WOHNEN_PFAD, WAND_PFAD, motivPfad } from '@/lib/welten/pfade';
+import { meinStil, wohnstil, STIL_FOTOS } from '@/lib/stil';
+import { STIL_PFAD, WOHNEN_PFAD, WAND_PFAD, motivPfad } from '@/lib/welten/pfade';
 import { Instagram } from './Icons';
 import { wohnenStill } from './welten/wohnen';
 
@@ -27,7 +28,7 @@ type Feld = {
 };
 
 const FELDER: Feld[] = [
-  { id: 'warum', c: 0, r: 0, name: 'Warum anders', farbe: '#0a2e24' },
+  { id: 'stil', c: 0, r: 0, name: 'Find your style', farbe: '#0f3a2d' },
   { id: 'so', c: 1, r: 0, name: 'So läuft’s', farbe: '#023327' },
   { id: 'ehrlich', c: 2, r: 0, name: 'Ehrlich gesagt', farbe: '#0a2e24' },
   { id: 'wall', c: 0, r: 1, name: 'wallcrush', farbe: '#4a1c33', welt: 'wall' },
@@ -269,6 +270,7 @@ function FeldInhalt({ f }: { f: Feld }) {
             Einrichten wie mit einer Innenarchitektin. Keine endlosen Listen, sondern eine Wand zum Stöbern, die dir zeigt, was
             zusammenpasst. Für deine Wände, dein Wohnzimmer und bald für draußen.
           </p>
+          <Link className="feld-knopf" href={STIL_PFAD}>Finde deinen Stil <span aria-hidden="true">→</span></Link>
           <Skizze art="kompass" />
         </div>
       );
@@ -284,14 +286,8 @@ function FeldInhalt({ f }: { f: Feld }) {
           </ol>
         </div>
       );
-    case 'warum':
-      return (
-        <div className="feld-mitte schmal">
-          <p className="feld-etikett">Warum anders</p>
-          <h2>4.000 SOFAS SIND <span className="akzent">keine Hilfe.</span></h2>
-          <p className="feld-text">Klassische Shops zeigen dir alles. Wir zeigen dir, was zusammen schön aussieht: Poster zum Sofa, Teppich zum Tisch, Leuchte zum Ganzen.</p>
-        </div>
-      );
+    case 'stil':
+      return <StilFeld />;
     case 'ehrlich':
       return (
         <div className="feld-mitte schmal">
@@ -442,4 +438,33 @@ function Skizze({ art }: { art: string }) {
       return svg('0 0 64 64', <g {...p}><path d="M12 28h40a20 20 0 0 1-40 0ZM14 28c2-10 34-10 36 0M22 44l-6 10M42 44l6 10M32 48v6" /></g>);
   }
   return null;
+}
+
+// ---------- Feld „Find your style“ ----------
+
+function StilFeld() {
+  const [gemerkt, setGemerkt] = useState<string | null>(null);
+  useEffect(() => { setGemerkt(meinStil()?.haupt ?? null); }, []);
+  const s = gemerkt ? wohnstil(gemerkt) : undefined;
+  return (
+    <div className="feld-mitte schmal">
+      <p className="feld-etikett">Find your style</p>
+      {s ? (
+        <>
+          <h2>DEIN STIL: <span className="akzent">{s.name}</span></h2>
+          <p className="feld-text">Die Wände öffnen jetzt in deinem Stil. Lust auf eine neue Runde?</p>
+          <Link className="feld-knopf" href={STIL_PFAD}>Mein Ergebnis ansehen <span aria-hidden="true">→</span></Link>
+        </>
+      ) : (
+        <>
+          <h2>EINZELN SCHÖN, ZUSAMMEN <span className="akzent">gewollt?</span></h2>
+          <p className="feld-text">Swipe dich durch 20 Räume. Wir finden deinen Wohnstil und zeigen dir Poster und Möbel, die wirklich zusammenpassen.</p>
+          <div className="stil-vorschau" aria-hidden="true">
+            {STIL_FOTOS.slice(0, 3).map((f, i) => <img key={f.id} src={f.bild} alt="" style={{ ['--i' as string]: i }} />)}
+          </div>
+          <Link className="feld-knopf" href={STIL_PFAD}>Stil-Test starten · 1 Min <span aria-hidden="true">→</span></Link>
+        </>
+      )}
+    </div>
+  );
 }

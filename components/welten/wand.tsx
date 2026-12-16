@@ -55,7 +55,7 @@ function Leiste({ mitteTeil, gemerkt, zufall, ruhig }: LeisteProps) {
     <>
       <nav className="wand-leiste glas" aria-label="Entdecken">
         <Link href={dropLink()} aria-label={`Drop der Woche, KW ${DROP.kw}`} title="Drop der Woche"><Drop size={24} /><span className="neu-punkt" aria-hidden="true" /></Link>
-        <Link href={QUIZ_PFAD} aria-label="Wand-Quiz: Welcher Wandtyp bist du?" title="Wand-Quiz"><Quiz size={24} /></Link>
+        <Link href={QUIZ_PFAD} aria-label="Find your style: Stil-Test" title="Find your style"><Quiz size={24} /></Link>
         <button onClick={kameraOeffnen} aria-label="Bild in der Mitte an deiner Wand ansehen (Kamera)" title="An meiner Wand ansehen"><Foto size={24} /></button>
         <button onClick={zufall} aria-label="Überrasch mich: zufälliges Motiv" title="Überrasch mich"><Zufall size={24} /></button>
       </nav>

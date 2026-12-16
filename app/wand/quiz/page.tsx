@@ -1,14 +1,9 @@
 import type { Metadata } from 'next';
-import WandQuiz from '@/components/WandQuiz';
-import Toast from '@/components/Toast';
+import Weiter from '@/components/Weiter';
 
-export const metadata: Metadata = { title: 'Wand-Quiz: Welcher Wandtyp bist du?' };
+// Das Wand-Quiz ist seit 16.12.2026 im Stil-Test „Find your style“ aufgegangen (/stil/).
+export const metadata: Metadata = { title: 'Find your style', robots: { index: false } };
 
 export default function Quiz() {
-  return (
-    <>
-      <WandQuiz />
-      <Toast />
-    </>
-  );
+  return <Weiter nach="/stil/" />;
 }

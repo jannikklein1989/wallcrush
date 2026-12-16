@@ -23,6 +23,7 @@ import EinschubFeld from './Einschub';
 import { Herz, Instagram, Schliessen } from './Icons';
 import { reduzierteBewegung, useMerkliste, zeigeToast } from './speicher';
 import WeltMenue from './WeltMenue';
+import { stilBereich } from '@/lib/stil';
 import { ERWEITERUNG } from './welten';
 
 type Offen = { teil: Teil; key: string | null; phase: 'start' | 'offen' | 'schliesst' };
@@ -215,8 +216,10 @@ function WandInnen({ welt: weltSlug, bereich }: Props) {
     const teilParam = params.get('teil');
     const ankerTeil = welt.funktionen.anker ? welt.teile.find((t) => t.slug === params.get('anker')) : undefined;
     const sw = wb.current;
-    const zielPunkt = (teilParam && punktFuerTeil(sw, teilParam)) || sw.startpunkt(bereich);
-    start.current = setze(zuPx(sw.startpunkt(bereich)));
+    // Ohne Bereich aus dem Link: Wand öffnet im gemerkten Stil (Find your style, lib/stil.ts)
+    const startBereich = bereich ?? stilBereich(welt.slug);
+    const zielPunkt = (teilParam && punktFuerTeil(sw, teilParam)) || sw.startpunkt(startBereich);
+    start.current = setze(zuPx(sw.startpunkt(startBereich)));
     const gespeichert = history.state?.wand as Pt | undefined;
     const ziel = zuPx(zielPunkt);
     if (teilParam) history.replaceState(history.state, '', ankerTeil ? `${basis.current}?anker=${ankerTeil.slug}` : basis.current);

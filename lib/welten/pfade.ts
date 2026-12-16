@@ -7,7 +7,9 @@ export const motivPfad = (slug: string) => `${WAND_PFAD}motiv/${slug}/`;
 /** Einstieg in eine Stilwelt, z. B. für ein Video: /wand/signaltypografie/ */
 export const stilPfad = (slug: string) => `${WAND_PFAD}${slug}/`;
 export const WANDSET_PFAD = `${WAND_PFAD}wandset/`;
-export const QUIZ_PFAD = `${WAND_PFAD}quiz/`;
+/** Stil-Test „Find your style“ (ersetzt seit 16.12.2026 das Wand-Quiz). */
+export const QUIZ_PFAD = '/stil/';
+export const STIL_PFAD = '/stil/';
 
 export const WOHNEN_PFAD = '/wohnen/';
 /** Startseite mit der Übersicht aller Welten (Canvas). Mit #wall, #living, #outdoor öffnet sie auf der Zone. */
