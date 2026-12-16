@@ -476,7 +476,7 @@ function StilFeld() {
       ) : (
         <>
           <h2>EINZELN SCHÖN, ZUSAMMEN <span className="akzent">gewollt?</span></h2>
-          <p className="feld-text">Swipe dich durch 20 Räume. Wir finden deinen Wohnstil und zeigen dir Poster und Möbel, die wirklich zusammenpassen.</p>
+          <p className="feld-text">Swipe dich durch Räume aus 10 Wohnstilen. Wir finden deinen Stil und zeigen dir Poster und Möbel, die wirklich zusammenpassen.</p>
           <div className="stil-vorschau" aria-hidden="true">
             {STIL_FOTOS.slice(0, 3).map((f, i) => <img key={f.id} src={f.bild} alt="" style={{ ['--i' as string]: i }} />)}
           </div>

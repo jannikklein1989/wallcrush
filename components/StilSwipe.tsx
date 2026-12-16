@@ -1,16 +1,18 @@
 'use client';
 /**
  * „Find your style“ (16.12.2026, erster Vorschlag): Räume swipen wie bei Tinder.
- * Rechts / Herz = gefällt, links / X = gefällt nicht. Ergebnis ab 10 Bildern, nach 20 automatisch.
+ * Rechts / Herz = gefällt, links / X = gefällt nicht. Ergebnis ab 10 Bildern, gut ab 20, sehr genau ab 30.
+ * Die Reihenfolge passt sich an (lib/stil.ts, naechstes): erst jeder Stil einmal, dann wird eingegrenzt.
  * Ergebnis: Stil-Etikett, Palette, passende Poster und Möbel, Wege in beide Welten. Wird im Browser gemerkt.
  * Teilen: /stil/?e=<stil> zeigt das Ergebnis (ohne persönliche Daten).
  */
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import farbenWand from '@/data/farben-wand.json';
 import { MOTIVE } from '@/lib/daten';
 import type { Teil } from '@/lib/motor/typen';
 import {
-  MIN_FUER_ERGEBNIS, STIL_FOTOS, WOHNSTILE, merkeStil, meinStil, werte, wohnstil,
+  GUT_AB, MIN_FUER_ERGEBNIS, OPTIMAL_AB, STIL_FOTOS, WOHNSTILE, genauigkeit, merkeStil, meinStil, naechstes, werte, wohnstil,
   type Antwort, type StilErgebnis, type StilId,
 } from '@/lib/stil';
 import { WAND_PFAD, WOHNEN_PFAD, motivPfad, stilPfad } from '@/lib/welten/pfade';
@@ -31,7 +33,7 @@ export default function StilSwipe() {
       setAnsicht({ art: 'ergebnis', geteilt: true, e: { haupt: geteilt as StilId, zweit: wohnstil(p.get('z') ?? '')?.id, werte: {} as StilErgebnis['werte'], gemocht: [] } });
     } else if (!p.has('neu')) {
       const s = meinStil();
-      if (s) setAnsicht({ art: 'ergebnis', e: { haupt: s.haupt, zweit: s.zweit, werte: {} as StilErgebnis['werte'], gemocht: s.gemocht } });
+      if (s) setAnsicht({ art: 'ergebnis', e: { haupt: s.haupt, zweit: s.zweit, werte: {} as StilErgebnis['werte'], gemocht: s.gemocht, anzahl: s.anzahl } });
     }
     setBereit(true);
   }, []);
@@ -45,10 +47,10 @@ export default function StilSwipe() {
 
   const antworte = useCallback((mag: boolean) => {
     setAntworten((alt) => {
-      const f = STIL_FOTOS[alt.length];
+      const f = naechstes(alt);
       if (!f) return alt;
       const neu = [...alt, { id: f.id, mag }];
-      if (neu.length >= STIL_FOTOS.length) setTimeout(() => fertig(neu), 280);
+      if (!naechstes(neu)) setTimeout(() => fertig(neu), 280);
       return neu;
     });
   }, [fertig]);
@@ -107,8 +109,9 @@ function Swipen({ antworten, onAntwort, onFertig, onZurueck }: { antworten: Antw
     else setDx(0);
   };
 
-  const f = STIL_FOTOS[i];
-  const naechste = STIL_FOTOS[i + 1];
+  const f = naechstes(antworten);
+  const naechste = f ? naechstes([...antworten, { id: f.id, mag: true }]) : undefined;
+  const g = genauigkeit(i);
   const gesamt = STIL_FOTOS.length;
   const kannFertig = i >= MIN_FUER_ERGEBNIS;
   const neigung = flug ? (flug === 'rechts' ? 1 : -1) : Math.max(-1, Math.min(1, dx / 160));
@@ -124,7 +127,7 @@ function Swipen({ antworten, onAntwort, onFertig, onZurueck }: { antworten: Antw
 
       <div className="swipe-fortschritt" aria-label={`Bild ${Math.min(i + 1, gesamt)} von ${gesamt}`}>
         <span style={{ width: `${(i / gesamt) * 100}%` }} />
-        <i style={{ left: `${(MIN_FUER_ERGEBNIS / gesamt) * 100}%` }} aria-hidden="true" />
+        {[MIN_FUER_ERGEBNIS, GUT_AB, OPTIMAL_AB].map((m) => <i key={m} style={{ left: `${(m / gesamt) * 100}%` }} aria-hidden="true" />)}
       </div>
 
       <div className="swipe-stapel">
@@ -161,7 +164,10 @@ function Swipen({ antworten, onAntwort, onFertig, onZurueck }: { antworten: Antw
 
       <div className="swipe-fuss">
         {kannFertig ? (
-          <button type="button" className="feld-knopf" onClick={onFertig}>Zeig mir meinen Stil →</button>
+          <>
+            <p className="swipe-genau">Genauigkeit: <strong>{g.stufe}</strong> ({g.prozent} %){i < OPTIMAL_AB ? ' · weiter swipen macht es genauer' : ''}</p>
+            <button type="button" className="feld-knopf" onClick={onFertig}>Zeig mir meinen Stil →</button>
+          </>
         ) : (
           <p>Noch {MIN_FUER_ERGEBNIS - i} {MIN_FUER_ERGEBNIS - i === 1 ? 'Bild' : 'Bilder'} bis zu deinem Ergebnis. Danach wird es mit jedem Bild genauer.</p>
         )}
@@ -194,7 +200,13 @@ function Ergebnis({ e, geteilt, onNochmal }: { e: StilErgebnis; geteilt?: boolea
     return () => { weg = true; };
   }, [s]);
 
-  const poster = s.wand.flatMap((w) => MOTIVE.filter((m) => m.stil === w && m.h >= m.w)).slice(0, 3);
+  // Poster aus den passenden Stilwelten, sortiert nach Farbnähe zur Palette des Stils (sonst landet bei Japandi ein Neon-Poster vorn)
+  const poster = s.wand
+    .flatMap((w) => MOTIVE.filter((m) => m.stil === w && m.h >= m.w))
+    .map((m) => ({ m, d: farbAbstand((farbenWand as Record<string, string>)[m.id], s.farben) }))
+    .sort((a, b) => a.d - b.d)
+    .slice(0, 3)
+    .map((x) => x.m);
   const gemochtBilder = e.gemocht.map((id) => STIL_FOTOS.find((f) => f.id === id)).filter((f): f is (typeof STIL_FOTOS)[number] => !!f).slice(0, 3);
   const teilLink = `${typeof location !== 'undefined' ? location.origin : ''}/stil/?e=${s.id}${z ? `&z=${z.id}` : ''}`;
 
@@ -216,10 +228,17 @@ function Ergebnis({ e, geteilt, onNochmal }: { e: StilErgebnis; geteilt?: boolea
         {z ? <p className="etikett-hauch">mit einem Hauch <span className="akzent">{z.hauch}</span></p> : null}
         <p className="feld-text">{s.text}</p>
         <ul className="etikett-merkmale">{s.merkmale.map((m) => <li key={m}>{m}</li>)}</ul>
+        {e.anzahl ? <p className="etikett-genau">Aus {e.anzahl} Räumen · Genauigkeit {genauigkeit(e.anzahl).stufe}</p> : null}
         <div className="etikett-palette" aria-label="Farben deines Stils">{s.farben.map((c) => <span key={c} style={{ background: c }} />)}</div>
         {gemochtBilder.length ? (
           <div className="etikett-raeume">{gemochtBilder.map((f) => <img key={f.id} src={f.bild} alt={`${f.raum}, gefällt dir`} />)}</div>
         ) : null}
+      </section>
+
+      <section className="ergebnis-block regeln">
+        <p className="feld-etikett">So passt es zusammen</p>
+        <ol className="stil-regeln">{s.regeln.map((r) => <li key={r}>{r}</li>)}</ol>
+        {z ? <p className="feld-text">Den Hauch {z.hauch} holst du dir mit einem Teil: {z.merkmale[0]}. Mehr nicht, sonst kippt es.</p> : null}
       </section>
 
       <section className="ergebnis-block">
@@ -260,10 +279,20 @@ function Ergebnis({ e, geteilt, onNochmal }: { e: StilErgebnis; geteilt?: boolea
       </div>
 
       <details className="ergebnis-alle">
-        <summary>Alle 7 Wohnstile</summary>
+        <summary>Alle {WOHNSTILE.length} Wohnstile</summary>
         <ul>{WOHNSTILE.map((x) => <li key={x.id}><strong>{x.name}</strong> · {x.merkmale.join(', ')}</li>)}</ul>
       </details>
       <p className="meta ergebnis-meta">Dein Ergebnis bleibt nur in diesem Browser. Die Wand öffnet ab jetzt in deinem Stil. <Link href={WAND_PFAD}>Zur Wand</Link></p>
     </main>
   );
+}
+
+/** Mittlerer Abstand der zwei Hauptfarben eines Posters (data/farben-wand.json: "rrggbb rrggbb n") zur nächsten Palettenfarbe. */
+function farbAbstand(eintrag: string | undefined, palette: string[]): number {
+  if (!eintrag) return 999;
+  const rgb = (h: string) => [0, 2, 4].map((i) => parseInt(h.replace('#', '').slice(i, i + 2), 16));
+  const pal = palette.map(rgb);
+  const teile = eintrag.split(' ').filter((t) => /^[0-9a-f]{6}$/i.test(t)).map(rgb);
+  if (!teile.length) return 999;
+  return teile.reduce((sum, c) => sum + Math.min(...pal.map((q) => Math.hypot(c[0] - q[0], c[1] - q[1], c[2] - q[2]))), 0) / teile.length;
 }

@@ -961,3 +961,11 @@ h1, h2 { font-weight: 800; }
 }
 /* Rattan ist am unruhigsten: dort etwas kräftiger abdunkeln */
 .feld-outdoor::before { background: radial-gradient(ellipse 70% 55% at 50% 50%, rgba(5, 14, 24, 0.62), rgba(5, 14, 24, 0.3) 70%, rgba(5, 14, 24, 0.4)); }
+
+/* Find your style: Genauigkeit und Kombinier-Regeln */
+.swipe-genau { margin: 0 0 10px; font-size: 13px; line-height: 18px; color: rgba(255, 255, 255, 0.78); text-align: center; }
+.swipe-genau strong { color: var(--eiche); }
+.etikett-genau { margin: 4px 0 0; font-size: 12px; letter-spacing: 0.06em; opacity: 0.75; }
+.stil-regeln { margin: 8px 0 4px; padding-left: 22px; display: grid; gap: 8px; font-size: 16px; line-height: 23px; }
+.stil-regeln li::marker { color: var(--eiche); font-weight: 800; }
+.ergebnis-block.regeln { background: rgba(255, 255, 255, 0.05); border: 1px solid var(--linie); }
