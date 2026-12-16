@@ -5,7 +5,7 @@ export default function Textseite({ titel, children }: { titel: string; children
   return (
     <div className="textseite">
       <header className="detail-kopf">
-        <Link className="icon-knopf ohne-rand" aria-label="Zurück zur Wand" href="/">
+        <Link className="icon-knopf ohne-rand" aria-label="Zur Startseite" href="/">
           <Zurueck />
         </Link>
         <span />

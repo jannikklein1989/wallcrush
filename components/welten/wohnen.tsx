@@ -252,3 +252,16 @@ function RaumAnsicht({ raum: r, onZurueck, onTeil }: { raum: RaumFoto; onZurueck
 }
 
 export const WOHNEN_ERWEITERUNG: Erweiterung = { Detail, Raum: RaumAnsicht, Tor };
+
+/**
+ * Für die Startseite (Pop-up der Wohnen-Zone): packt die Teile still aus, wenn der Browser den Code schon kennt.
+ * Ohne Code bleibt die Welt leer und die Startseite zeigt Skizzen statt Fotos.
+ */
+export async function wohnenStill(): Promise<Teil[]> {
+  if (!WOHNEN.teile.length) {
+    let gemerkt: string | null = null;
+    try { gemerkt = localStorage.getItem(CODE_MERKER); } catch {}
+    await entsperre(gemerkt);
+  }
+  return WOHNEN.teile;
+}

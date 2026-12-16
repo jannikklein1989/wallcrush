@@ -97,6 +97,13 @@ export type Wandplan = {
 
 export type WeltSlug = 'wand' | 'wohnen';
 
+/** Marke einer Welt (16.12.2026): gleiche Poppins-Wortmarke, eigene Farbe. */
+export type WeltMarke = {
+  wort: string; // „wallcrush“
+  logo: string; // weiße Wortmarke, z. B. /logo/wallcrush-weiss.svg
+  farbe: string; // Markenfarbe (Fläche)
+};
+
 export type Welt = {
   slug: WeltSlug;
   pfad: string; // z. B. „/wand/“
@@ -105,6 +112,7 @@ export type Welt = {
   name: string; // schöner Name, steht als Überschrift im Bereich
   claim: string;
   beschreibung: string;
+  marke: WeltMarke;
   akzent: string; // Akzentfarbe der Welt (Händler-Knopf, Etiketten)
   aufAkzent: string;
   bereiche: Bereich[];

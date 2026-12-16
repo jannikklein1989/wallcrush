@@ -94,17 +94,18 @@ export const WOHNEN: Welt = {
   pfad: WOHNEN_PFAD,
   status: 'da',
   kurz: 'Wohnen',
-  name: 'Im Wohnzimmer',
-  claim: 'Find your sofa crush',
+  name: 'Livingcrush Wohnen',
+  claim: 'Find your living crush',
   beschreibung: 'Sofas, Sessel, Tische, Leuchten und Teppiche, die zusammenpassen.',
-  akzent: '#2447d8', // Kobaltblau, 6,9:1 mit Weiß (erster Vorschlag)
-  aufAkzent: '#ffffff',
-  // Wandtöne: erster Vorschlag, ruhiger als bei den Postern, weil die Produktfotos selbst hell sind
+  marke: { wort: 'livingcrush', logo: '/logo/livingcrush-weiss.svg', farbe: '#013d2c' },
+  akzent: '#c6915d', // Eiche, gemeinsamer Akzent aller Welten
+  aufAkzent: '#21170d',
+  // Wandtöne 16.12.2026: dunkle Grüntöne rund um Royal Green (erster Vorschlag)
   bereiche: [
-    { slug: 'sofas-sessel', name: 'Sofas & Sessel', farbe: '#dde4f3' }, // Eisblau
-    { slug: 'tische', name: 'Tische & Sideboards', farbe: '#ece3d3' }, // Sand
-    { slug: 'licht-deko', name: 'Licht & Deko', farbe: '#f2e8c4' }, // Vanille
-    { slug: 'teppiche', name: 'Unter den Füßen', farbe: '#d9e8dc' }, // Salbei
+    { slug: 'sofas-sessel', name: 'Sofas & Sessel', farbe: '#02412f' },
+    { slug: 'tische', name: 'Tische & Sideboards', farbe: '#0b3a2a' },
+    { slug: 'licht-deko', name: 'Licht & Deko', farbe: '#11432f' },
+    { slug: 'teppiche', name: 'Unter den Füßen', farbe: '#013a33' },
   ],
   bereichWort: 'Bereich',
   teilWort: 'Teil',

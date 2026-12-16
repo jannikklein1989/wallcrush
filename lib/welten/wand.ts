@@ -15,12 +15,13 @@ import { WAND_PFAD, motivPfad } from './pfade';
 export { QUIZ_PFAD, WANDSET_PFAD, WAND_PFAD, motivPfad, stilPfad } from './pfade';
 
 // Wandton je Stilwelt (Pastell-Blöcke, 9.12.)
+// 16.12.2026: dunkle Töne rund um Wallcrush-Aubergine statt Pastell (erster Vorschlag)
 const WANDTON: Record<string, string> = {
-  signaltypografie: '#f4d9de', // hellrosa
-  'raster-und-rhythmus': '#d3ecdf', // mint
-  'schnitt-und-korn': '#d8e3f2', // hellblau
-  'aperitif-und-absurdes': '#f4e8c8', // vanille
-  'pigment-und-papier': '#e8dbef', // flieder
+  signaltypografie: '#4b1931', // Aubergine-rosé
+  'raster-und-rhythmus': '#35203c', // Pflaume
+  'schnitt-und-korn': '#2e1830', // tief
+  'aperitif-und-absurdes': '#4d2131', // Wein
+  'pigment-und-papier': '#3e1c2d', // Erde
 };
 
 const HOEHE = 22.5; // in u, ≈ 3 Handy-Bildschirme
@@ -61,12 +62,13 @@ export const WAND: Welt = {
   slug: 'wand',
   pfad: WAND_PFAD,
   status: 'da',
-  kurz: 'Wand',
-  name: 'An der Wand',
+  kurz: 'Wall',
+  name: 'Wallcrush',
   claim: 'Find your wall crush',
   beschreibung: 'Eine Wand voller Poster und Kunstdrucke. Ziehen, entdecken, verlieben.',
-  akzent: '#d9126f', // Pink, 4,9:1 mit Weiß
-  aufAkzent: '#ffffff',
+  marke: { wort: 'wallcrush', logo: '/logo/wallcrush-weiss.svg', farbe: '#4a1c33' },
+  akzent: '#c6915d', // Eiche, gemeinsamer Akzent aller Welten
+  aufAkzent: '#21170d',
   bereiche: STILWELTEN.map((s) => ({ ...s, farbe: WANDTON[s.slug] })),
   bereichWort: 'Stilwelt',
   teilWort: 'Motiv',

@@ -1,32 +1,50 @@
 /* Livingcrush Designsystem (aus Wallcrush v0.1 übernommen) – Tokens aus DESIGN.md */
+/*
+ * Livingcrush-Look (16.12.2026, designsystem/LIVINGCRUSH-LOOK.md): jede Welt vollflächig in ihrer dunklen Farbe,
+ * weiße Schrift, Eiche als einziger warmer Akzent. Die Weltfarbe kommt über [data-welt] (siehe unten),
+ * Vorgabe = Livingcrush-Grün (Startseite, Wohnen).
+ */
 :root {
-  --wand: #e9e5de;
-  --papier: #ffffff; /* seit 8.12.: Motivansicht, Wandset, Merkliste auf Weiß */
-  --aktion: #d9126f; /* Akzentfarbe der Welt (ZUM HÄNDLER, Etiketten). Vorgabe = Pink der Wand, andere Welten setzen sie in lib/welten/ */
-  --auf-aktion: #ffffff;
-  --sans: var(--font-sans), 'Bricolage Grotesque', system-ui, -apple-system, sans-serif;
-  --mono: var(--font-mono), 'IBM Plex Mono', ui-monospace, monospace;
-  --papier-weiss: #fbfaf7;
-  --tinte: #161514;
-  --tinte-2: #5c5852;
-  --auf-tinte: #f4f1ec;
-  --linie: #cfc8bc;
-  --linie-stark: #8d867b;
-  --fokus: #1f5fd1;
-  --marke: #e6177a;
-  --gemerkt: #b3261e;
-  --scrim: rgba(22, 21, 20, 0.55);
-  --wand-glas: rgba(233, 229, 222, 0.86);
-  --schatten-karte: 0 1px 2px rgba(0, 0, 0, 0.16), 0 8px 16px -8px rgba(0, 0, 0, 0.28);
-  --schatten-gehoben: 0 2px 4px rgba(0, 0, 0, 0.14), 0 18px 30px -14px rgba(0, 0, 0, 0.35);
+  /* Farben der Welt (überschrieben je Welt) */
+  --welt: #013d2c; /* Livingcrush Royal Green */
+  --welt-tief: #003427;
+  --welt-hell: #0e5841;
+  --eiche: #c6915d;
+  --creme: #ede9e3;
+  --anthrazit: #292926;
+
+  --wand: var(--welt-tief);
+  --papier: var(--welt); /* Einzelansicht, Wandset, Merkliste */
+  --papier-weiss: var(--welt-hell);
+  --aktion: var(--eiche); /* ZUM HÄNDLER, Etiketten */
+  --auf-aktion: #21170d;
+  --sans: var(--font-sans), 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --serif: var(--font-serif), 'Instrument Serif', Georgia, serif;
+  --mono: var(--sans); /* Etiketten jetzt in Jakarta (Versalien, gesperrt) */
+  --tinte: #ffffff;
+  --tinte-2: rgba(255, 255, 255, 0.74);
+  --auf-tinte: var(--welt-tief);
+  --linie: rgba(255, 255, 255, 0.2);
+  --linie-stark: rgba(255, 255, 255, 0.46);
+  --fokus: var(--creme);
+  --marke: var(--eiche);
+  --gemerkt: var(--eiche); /* Herz gemerkt = Eiche */
+  --scrim: rgba(0, 0, 0, 0.6);
+  --wand-glas: color-mix(in srgb, var(--welt-tief) 84%, transparent);
+  --schatten-karte: 0 1px 2px rgba(0, 0, 0, 0.3), 0 10px 18px -8px rgba(0, 0, 0, 0.5);
+  --schatten-gehoben: 0 2px 4px rgba(0, 0, 0, 0.3), 0 18px 30px -14px rgba(0, 0, 0, 0.6);
   --kurve-weich: cubic-bezier(0.3, 0.7, 0.2, 1);
   --t-oeffnen: 420ms;
   --t-schliessen: 340ms;
   --t-hover: 500ms;
   --u: 104px; /* spalte-handy */
   --ziel: 44px;
-  color-scheme: light;
+  color-scheme: dark;
 }
+/* Wallcrush: Aubergine */
+:root:has([data-welt='wand']) { --welt: #4a1c33; --welt-tief: #3b1528; --welt-hell: #612944; }
+/* Outdoorcrush: Nachtblau */
+:root:has([data-welt='draussen']) { --welt: #102c45; --welt-tief: #0b2236; --welt-hell: #1b3d5c; }
 @media (min-width: 640px) {
   :root { --u: 160px; } /* spalte-desktop */
 }
@@ -249,7 +267,7 @@ button { font: inherit; color: inherit; }
 .textseite h1 { font-family: var(--sans); font-weight: 800; font-size: 44px; line-height: 46px; margin: 24px 0 16px; letter-spacing: -0.02em; font-variation-settings: 'opsz' 96; }
 .textseite h2 { font-size: 17px; line-height: 24px; font-weight: 600; margin: 28px 0 6px; }
 .textseite p, .textseite li { color: var(--tinte); }
-.platzhalter { background: #fff3a8; color: #161514; padding: 0 4px; border-radius: 3px; }
+.platzhalter { background: var(--creme); color: var(--anthrazit); padding: 0 4px; border-radius: 3px; }
 
 @media (prefers-reduced-motion: reduce) {
   .karte img, .overlay-grund, .overlay-inhalt, .pille { transition-duration: 150ms !important; }
@@ -482,7 +500,7 @@ html:has(.wand-viewport), html:has(.wand-viewport) body { overflow: hidden; heig
 .knopf-ar:active { transform: scale(.98); }
 .knopf-ar:disabled { opacity: .45; cursor: default; }
 
-.shop { margin-top: 32px; padding: 22px 18px 20px; border-radius: 24px; background: #fde9f2; border: 1px solid #f6c6dc; color: var(--tinte); }
+.shop { margin-top: 32px; padding: 22px 18px 20px; border-radius: 24px; background: var(--welt-hell); border: 1px solid var(--linie); color: var(--tinte); }
 .shop-marke { margin: 0; font: 500 11px/14px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--aktion); }
 .shop-claim { margin: 8px 0 0; font-family: var(--sans); font-weight: 800; font-size: 32px; line-height: 34px; letter-spacing: -0.02em; }
 .shop-name { margin: 4px 0 0; font-size: 15px; line-height: 20px; color: var(--tinte-2); }
@@ -492,26 +510,26 @@ html:has(.wand-viewport), html:has(.wand-viewport) body { overflow: hidden; heig
 .shop-vorteile li { display: flex; align-items: center; gap: 10px; font-size: 16px; line-height: 22px; font-weight: 600; }
 .shop-vorteile svg { color: var(--aktion); flex: none; }
 .shop-schritte { list-style: none; padding: 0; margin: 18px 0 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.shop-schritte li { background: rgba(255,255,255,.7); border-radius: 12px; padding: 10px 8px; font-size: 13px; line-height: 17px; text-align: center; }
-.shop-schritte span { display: grid; place-items: center; width: 24px; height: 24px; margin: 0 auto 6px; border-radius: 99px; background: var(--tinte); color: #fff; font: 700 12px/1 var(--mono); }
+.shop-schritte li { background: rgba(255,255,255,.08); border-radius: 12px; padding: 10px 8px; font-size: 13px; line-height: 17px; text-align: center; }
+.shop-schritte span { display: grid; place-items: center; width: 24px; height: 24px; margin: 0 auto 6px; border-radius: 99px; background: var(--eiche); color: var(--auf-aktion); font: 700 12px/1 var(--mono); }
 .shop-video { margin-top: 16px; border-radius: 16px; overflow: hidden; aspect-ratio: 16 / 9; background: #1d1c1b; }
 .shop-video video { width: 100%; height: 100%; object-fit: cover; display: block; }
 .shop-video-platz { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: rgba(255,255,255,.85); font: 500 11px/14px var(--mono); letter-spacing: .05em; text-transform: uppercase; }
 .shop-play { width: 52px; height: 52px; border-radius: 99px; background: var(--aktion); color: #fff; display: grid; place-items: center; padding-left: 3px; }
-.shop-beweis { margin: 16px 0 0; padding: 14px; border-radius: 16px; background: #fff; }
+.shop-beweis { margin: 16px 0 0; padding: 14px; border-radius: 16px; background: rgba(255,255,255,.08); }
 .shop-sterne { font-size: 13px; line-height: 18px; font-weight: 600; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.shop-sterne span { color: #f0a500; letter-spacing: 1px; font-size: 15px; }
+.shop-sterne span { color: var(--eiche); letter-spacing: 1px; font-size: 15px; }
 .shop-sterne em { font-style: normal; }
-.shop-sterne em { font: 500 9px/12px var(--mono); text-transform: uppercase; padding: 1px 5px; border-radius: 3px; background: #f2cf3a; }
+.shop-sterne em { font: 500 9px/12px var(--mono); text-transform: uppercase; padding: 1px 5px; border-radius: 3px; background: var(--creme); color: var(--anthrazit); }
 .shop-beweis blockquote { margin: 8px 0 0; font-size: 16px; line-height: 23px; font-weight: 600; }
 .shop-beweis figcaption { margin-top: 6px; font: 500 11px/14px var(--mono); color: var(--tinte-2); text-transform: uppercase; letter-spacing: .04em; }
 .shop-kauf { margin-top: 18px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .shop-preis { margin: 0; font-family: var(--sans); font-weight: 800; font-size: 28px; line-height: 32px; }
 .shop-inhalt { margin: 2px 0 0; font: 500 11px/15px var(--mono); color: var(--tinte-2); }
-.shop-menge { display: flex; align-items: center; background: #fff; border-radius: 999px; border: 1px solid #f0bcd3; flex: none; }
+.shop-menge { display: flex; align-items: center; background: transparent; border-radius: 999px; border: 1px solid var(--linie-stark); flex: none; }
 .shop-menge button { width: 40px; height: 40px; border: 0; background: none; font-size: 20px; cursor: pointer; color: var(--tinte); }
 .shop-menge span { min-width: 22px; text-align: center; font-weight: 700; }
-.shop-bestellen { margin-top: 14px; width: 100%; height: 54px; border: 0; border-radius: 999px; background: var(--tinte); color: #fff; font-size: 17px; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; cursor: pointer; }
+.shop-bestellen { margin-top: 14px; width: 100%; height: 54px; border: 0; border-radius: 999px; background: var(--eiche); color: var(--auf-aktion); font-size: 17px; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; cursor: pointer; }
 .shop-fuss { margin-top: 10px; text-align: center; }
 @media (min-width: 640px) { .shop { padding: 28px 28px 24px; } .shop-claim { font-size: 40px; line-height: 42px; } }
 
@@ -527,7 +545,7 @@ html:has(.wand-viewport), html:has(.wand-viewport) body { overflow: hidden; heig
 /* Icon-Leiste unten (9.12., erster Vorschlag): ersetzt Zum-Start, Impressum, Chips und Mini-Karte */
 .wand-leiste { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 10; display: flex; gap: 4px; padding: 6px; border-radius: 999px; border: 1px solid var(--linie); box-shadow: 0 6px 20px -8px rgba(29,28,27,.35); --icon-loch: var(--wand-glas-fest, #f1eee9); }
 .wand-leiste a, .wand-leiste button { position: relative; width: 52px; height: 48px; border: 0; border-radius: 999px; background: none; color: var(--tinte); display: grid; place-items: center; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background .15s, transform .12s; }
-.wand-leiste a:active, .wand-leiste button:active { transform: scale(.92); background: rgba(29,28,27,.08); }
+.wand-leiste a:active, .wand-leiste button:active { transform: scale(.92); background: rgba(255,255,255,.1); }
 .wand-leiste .neu-punkt { position: absolute; top: 9px; right: 11px; width: 8px; height: 8px; box-shadow: 0 0 0 2px var(--wand); }
 @media (min-width: 640px) { .wand-leiste { bottom: 20px; } .wand-leiste a, .wand-leiste button { width: 60px; height: 52px; } }
 
@@ -554,11 +572,11 @@ model-viewer::part(default-progress-bar) { display: none; }
 /* Tafel: Ruhepunkt zwischen den Postern. Weißes Papier, feiner Innenrahmen, viel Luft */
 .tafel { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; gap: calc(var(--u) * 0.06);
   padding: calc(var(--u) * 0.13) calc(var(--u) * 0.14); background: var(--papier-weiss); border-radius: 3px; box-shadow: var(--schatten-karte); }
-.tafel::before { content: ''; position: absolute; inset: calc(var(--u) * 0.045); border: 1px solid rgba(22, 21, 20, 0.22); border-radius: 1px; pointer-events: none; }
+.tafel::before { content: ''; position: absolute; inset: calc(var(--u) * 0.045); border: 1px solid rgba(255, 255, 255, 0.22); border-radius: 1px; pointer-events: none; }
 .tafel-etikett { font: 500 max(9px, calc(var(--u) * 0.068))/1.2 var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--marke); }
 .einschub-titel { margin: 0; font-family: var(--sans); font-weight: 800; font-size: calc(var(--u) * 0.16); line-height: 1.05; letter-spacing: -0.02em; color: var(--tinte); font-variation-settings: 'opsz' 96; text-wrap: balance; }
 .tafel ul { list-style: none; margin: calc(var(--u) * 0.02) 0 0; padding: 0; }
-.tafel li + li .einschub-weg { border-top: 1px solid rgba(22, 21, 20, 0.12); }
+.tafel li + li .einschub-weg { border-top: 1px solid rgba(255, 255, 255, 0.14); }
 .einschub-zeile, .einschub-weg { font-family: var(--mono); font-size: max(10.5px, calc(var(--u) * 0.08)); line-height: 1.3; color: var(--tinte-2); letter-spacing: 0.01em; }
 .einschub-weg { position: relative; z-index: 1; display: flex; justify-content: space-between; align-items: center; gap: 0.6em; width: 100%; min-height: max(28px, calc(var(--u) * 0.24));
   padding: calc(var(--u) * 0.02) 0; border: 0; background: none; text-align: left; cursor: pointer; color: var(--tinte); }
@@ -585,12 +603,12 @@ model-viewer::part(default-progress-bar) { display: none; }
 
 /* Sticker „Gerade beliebt in …“ (Runde 2, 10.12.): schräg über dem Bild, ersetzt das Nagel-Etikett */
 .sticker { position: relative; display: inline-block; margin: 8px 0 14px; pointer-events: none; transform: rotate(var(--neigung, -7deg)); animation: wc-sticker 520ms cubic-bezier(.3,1.6,.5,1) both; }
-.sticker-inhalt { display: flex; flex-direction: column; align-items: flex-start; padding: 7px 12px 7px; background: var(--marke); color: #fff; border: 3px solid #fff; border-radius: 8px;
+.sticker-inhalt { display: flex; flex-direction: column; align-items: flex-start; padding: 7px 12px 7px; background: var(--eiche); color: var(--auf-aktion); border: 3px solid var(--creme); border-radius: 8px;
   box-shadow: 0 1px 1px rgba(0,0,0,.18), 0 6px 12px -4px rgba(60,10,30,.45); white-space: nowrap; }
 .sticker-oben { font: 600 10px/12px var(--mono); letter-spacing: .08em; text-transform: uppercase; opacity: .92; }
 .sticker strong { font-family: var(--sans); font-weight: 800; font-size: 20px; line-height: 22px; letter-spacing: -.01em; font-variation-settings: 'opsz' 96; }
 .sticker em { position: absolute; right: -8px; bottom: -9px; padding: 1px 5px; font: 700 8px/12px var(--mono); font-style: normal; letter-spacing: .08em; text-transform: uppercase;
-  background: #ffe14d; color: #1d1c1b; border-radius: 3px; transform: rotate(8deg); box-shadow: 0 1px 2px rgba(0,0,0,.25); }
+  background: var(--creme); color: var(--anthrazit); border-radius: 3px; transform: rotate(8deg); box-shadow: 0 1px 2px rgba(0,0,0,.25); }
 .sticker.klein { position: absolute; left: 6%; top: 7%; margin: 0; z-index: 2; }
 .sticker.klein .sticker-inhalt { padding: 4px 7px; border-width: 2px; border-radius: 6px; }
 .sticker.klein .sticker-oben { font-size: 7px; line-height: 9px; letter-spacing: .06em; }
@@ -618,16 +636,16 @@ model-viewer::part(default-progress-bar) { display: none; }
   position: static; display: inline-flex; align-items: center; gap: 6px; border: 0; cursor: pointer;
   padding: 0 8px 0 10px; height: var(--ziel); color: var(--tinte);
 }
-.welt-kopf .kopf-logo img { height: 18px; }
+.welt-kopf .kopf-logo img { height: 20px; width: auto; }
 .kopf-pfeil { display: grid; place-items: center; opacity: 0.6; transition: transform 200ms var(--kurve-weich); }
 .kopf-pfeil.offen { transform: rotate(180deg); }
 @media (min-width: 640px) {
   .welt-kopf { top: 16px; left: 16px; }
   .welt-kopf .kopf-logo { height: 52px; padding: 0 12px 0 14px; gap: 10px; }
-  .welt-kopf .kopf-logo img { height: 28px; }
+  .welt-kopf .kopf-logo img { height: 28px; width: auto; }
 }
 .welt-menue {
-  position: absolute; left: 0; top: calc(100% + 8px); width: 232px; padding: 14px 8px 8px;
+  position: absolute; left: 0; top: calc(100% + 8px); width: 264px; padding: 14px 8px 8px;
   background: var(--papier); border: 1px solid var(--linie); border-radius: 16px;
   box-shadow: var(--schatten-gehoben); animation: menue-auf 180ms var(--kurve-weich) both; transform-origin: 20px 0;
 }
@@ -642,8 +660,16 @@ model-viewer::part(default-progress-bar) { display: none; }
   display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 0 10px;
   border-radius: 10px; text-decoration: none; font-size: 17px; line-height: 24px; font-weight: 600; color: var(--tinte);
 }
-.welt-menue li a:hover, .welt-menue-zeile:hover { background: rgba(22, 21, 20, 0.05); }
-.welt-menue li a[aria-current='page'] { background: rgba(22, 21, 20, 0.05); }
+.welt-menue li a:hover, .welt-menue-zeile:hover { background: rgba(255, 255, 255, 0.07); }
+/* 16.12.: jede Welt als Wortmarke auf ihrer Farbe */
+.welt-menue li + li { margin-top: 6px; }
+.welt-menue li a.welt-zeile { justify-content: space-between; min-height: 52px; padding: 0 14px; background: var(--zeile, transparent); border: 1px solid var(--linie); }
+.welt-menue li a.welt-zeile:hover { filter: brightness(1.15); }
+.welt-zeile img { height: 19px; width: auto; display: block; }
+.welt-zeile.uebersicht { background: transparent; }
+.welt-zeile.spaeter img { opacity: 0.55; }
+.welt-wann { font-size: 11px; line-height: 16px; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 600; color: var(--tinte-2); }
+.welt-menue li a[aria-current='page'] { border-color: var(--eiche); box-shadow: inset 0 0 0 1px var(--eiche); }
 .welt-icon { display: grid; place-items: center; width: 28px; flex: none; }
 .welt-menue li a .welt-icon { color: var(--welt-akzent, var(--tinte)); }
 .welt-kurz { flex: 1; }
@@ -728,7 +754,7 @@ model-viewer::part(default-progress-bar) { display: none; }
 .preis-alt { margin-left: 10px; font-size: 17px; font-weight: 500; color: var(--tinte-2); }
 .merkmale { list-style: none; margin: 14px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
 .merkmale li { display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border: 1px solid var(--linie); border-radius: 99px; font-size: 14px; line-height: 20px; font-weight: 500; }
-.tupfer { width: 16px; height: 16px; border-radius: 99px; box-shadow: inset 0 0 0 1px rgba(22, 21, 20, 0.18); margin-right: 8px; }
+.tupfer { width: 16px; height: 16px; border-radius: 99px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.3); margin-right: 8px; }
 .tupfer.zweit { margin-left: -14px; }
 .welt:not([data-welt='wand']) .tafel-etikett { color: var(--aktion); } /* Tafeln in der Akzentfarbe der Welt */
 
@@ -758,3 +784,89 @@ model-viewer::part(default-progress-bar) { display: none; }
 .raum-zeile { display: grid; gap: 2px; min-width: 0; font-size: 15px; line-height: 21px; }
 .raum-zeile b { font-weight: 650; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .raum-art { font-family: var(--mono); font-size: 11px; line-height: 16px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--tinte-2); }
+
+/* ---------- Akzentwort (Instrument Serif Italic), Überschriften fett (16.12.2026) ---------- */
+.akzent { font-family: var(--serif); font-style: italic; font-weight: 400; text-transform: none; letter-spacing: 0; font-size: 1.15em; color: var(--eiche); }
+h1, h2 { font-weight: 800; }
+
+/* ============================================================
+   STARTSEITE: Canvas 3 × 3 (16.12.2026, erster Vorschlag)
+   ============================================================ */
+.start-viewport { position: fixed; inset: 0; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; background: var(--welt-tief); --fw: 100vw; --fh: 100vh; overscroll-behavior: none; }
+.start-viewport.zieht { cursor: grabbing; }
+.start-flaeche { position: absolute; left: 0; top: 0; width: calc(3 * var(--fw)); height: calc(3 * var(--fh)); will-change: transform; }
+.start-feld { position: absolute; width: var(--fw); height: var(--fh); display: grid; place-items: center; padding: 76px 24px 120px; color: var(--tinte); overflow: hidden; }
+.start-feld::after { content: ''; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06); }
+.feld-mitte { position: relative; max-width: 560px; width: 100%; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 18px; }
+.feld-mitte.schmal { max-width: 420px; }
+.feld-logo { height: 30px; width: auto; opacity: 0.92; }
+.start-feld h1 { margin: 0; font-size: clamp(42px, 12vw, 88px); line-height: 0.98; letter-spacing: -0.01em; font-weight: 800; }
+.start-feld h2 { margin: 0; font-size: clamp(28px, 7.4vw, 52px); line-height: 1.04; letter-spacing: -0.01em; font-weight: 800; }
+.feld-text { margin: 0; font-size: 17px; line-height: 26px; color: rgba(255, 255, 255, 0.85); font-weight: 500; max-width: 460px; }
+.feld-etikett { margin: 0; font-size: 12px; line-height: 16px; letter-spacing: 0.14em; text-transform: uppercase; font-weight: 700; color: var(--eiche); }
+.feld-wortmarke { height: clamp(40px, 11vw, 76px); width: auto; }
+.feld-claim { margin: 0; font-size: 15px; line-height: 20px; font-weight: 800; letter-spacing: 0.06em; }
+.feld-bald { font-size: 12px; line-height: 16px; letter-spacing: 0.12em; text-transform: uppercase; font-weight: 700; color: var(--auf-aktion); background: var(--eiche); padding: 5px 12px; border-radius: 99px; }
+.skizze-svg { width: 48px; height: 48px; color: var(--creme); flex: none; }
+.skizze-svg.gross { width: min(240px, 60vw); height: auto; margin-top: 8px; opacity: 0.9; }
+.feld-start .skizze-svg.gross { width: 92px; opacity: 0.55; }
+.schritte { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 18px; text-align: left; }
+.schritte li { display: flex; gap: 16px; align-items: flex-start; }
+.schritte strong { display: block; font-size: 17px; line-height: 24px; font-weight: 800; }
+.schritte span { display: block; font-size: 15px; line-height: 22px; color: rgba(255, 255, 255, 0.8); }
+@media (min-width: 900px) {
+  .schritte { grid-template-columns: repeat(3, 1fr); gap: 28px; }
+  .schritte li { flex-direction: column; }
+  .feld-so .feld-mitte { max-width: 860px; }
+}
+.feld-knopf { display: inline-flex; align-items: center; justify-content: center; gap: 10px; height: 52px; padding: 0 22px; border-radius: 999px; border: 0; background: var(--eiche); color: var(--auf-aktion); font-size: 16px; font-weight: 800; text-decoration: none; cursor: pointer; letter-spacing: 0.01em; }
+.feld-knopf.hell { background: var(--creme); color: var(--anthrazit); }
+.feld-knopf.leise { background: transparent; color: var(--tinte); border: 1px solid var(--linie-stark); }
+.knopf-logo-dunkel { height: 17px; width: auto; filter: brightness(0) saturate(100%) invert(9%) sepia(19%) saturate(1500%) hue-rotate(350deg); }
+
+/* Pfeile zu den Nachbarfeldern */
+.start-pfeil { position: fixed; z-index: 10; display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--linie); background: rgba(0, 0, 0, 0.18); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); color: var(--tinte); font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap; transition: opacity 200ms ease; }
+.start-pfeil img { height: 13px; width: auto; display: block; }
+.start-pfeil:hover { background: rgba(0, 0, 0, 0.32); }
+.start-pfeil.oben { top: calc(14px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); }
+.start-pfeil.unten { bottom: calc(18px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); }
+.start-pfeil.links { left: 8px; top: 50%; transform: translateY(-50%) rotate(-90deg); transform-origin: left center; translate: 20px 0; }
+.start-pfeil.rechts { right: 8px; top: 50%; transform: translateY(-50%) rotate(90deg); transform-origin: right center; translate: -20px 0; }
+.start-pfeil.versteckt { opacity: 0; pointer-events: none; }
+@media (min-width: 900px) {
+  .start-pfeil.links { transform: translateY(-50%); translate: 0 0; left: 16px; }
+  .start-pfeil.rechts { transform: translateY(-50%); translate: 0 0; right: 16px; }
+}
+
+/* Mini-Karte oben rechts */
+.start-karte { position: fixed; z-index: 11; top: calc(16px + env(safe-area-inset-top)); right: 16px; display: grid; grid-template-columns: repeat(3, 12px); gap: 4px; padding: 7px; border-radius: 10px; background: rgba(0, 0, 0, 0.22); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.start-karte button { width: 12px; height: 12px; padding: 0; border-radius: 3px; border: 1px solid rgba(255, 255, 255, 0.35); background: rgba(255, 255, 255, 0.06); cursor: pointer; }
+.start-karte button.welt { border-color: rgba(255, 255, 255, 0.55); }
+.start-karte button[aria-current='true'] { background: var(--eiche) !important; border-color: var(--eiche); }
+@media (max-width: 899.98px) { .start-pfeil.oben { left: 16px; transform: none; } }
+
+.start-hinweis { position: fixed; z-index: 9; left: 50%; bottom: calc(74px + env(safe-area-inset-bottom)); transform: translateX(-50%); margin: 0; font-size: 13px; line-height: 18px; font-weight: 600; letter-spacing: 0.04em; color: rgba(255, 255, 255, 0.7); pointer-events: none; animation: hinweis-puls 2.4s ease-in-out infinite; white-space: nowrap; }
+@keyframes hinweis-puls { 0%, 100% { opacity: 0.45; } 50% { opacity: 1; } }
+
+/* Pop-up einer Welt */
+.welt-karte { position: fixed; z-index: 20; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); max-width: 420px; margin: 0 auto; padding: 18px 18px 18px; border-radius: 22px; background: color-mix(in srgb, var(--karte) 88%, #000); border: 1px solid rgba(255, 255, 255, 0.16); box-shadow: 0 24px 60px -20px rgba(0, 0, 0, 0.7); color: var(--tinte); animation: karte-auf 360ms cubic-bezier(.3, 1.3, .5, 1) both; }
+@keyframes karte-auf { from { opacity: 0; transform: translateY(30px) scale(0.96); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .welt-karte, .start-hinweis { animation: none; } }
+.welt-karte-titel { margin: 0 0 12px; font-size: 18px; line-height: 24px; font-weight: 800; }
+.welt-karte-zu { position: absolute; top: 8px; right: 8px; width: 40px; height: 40px; border: 0; background: none; color: var(--tinte-2); font-size: 26px; line-height: 1; cursor: pointer; border-radius: 99px; }
+.welt-karte-bilder { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+.welt-karte-bild { display: block; aspect-ratio: 3 / 4; border-radius: 10px; overflow: hidden; background: rgba(255, 255, 255, 0.06); }
+.welt-karte-bild img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.welt-karte-bild.skizze { display: grid; place-items: center; border: 1px dashed rgba(255, 255, 255, 0.22); background: none; }
+.welt-karte .feld-knopf { width: 100%; }
+.feld-wortmarke { max-width: 84vw; height: auto; max-height: 76px; }
+@media (max-width: 899.98px) {
+  /* Handy: seitliche Pfeile nur als runde Knöpfe, Namen stehen oben/unten und in der Mini-Karte */
+  .start-pfeil.links, .start-pfeil.rechts { width: 36px; height: 36px; padding: 0; justify-content: center; transform: translateY(-50%); translate: 0 0; font-size: 16px; }
+  .start-pfeil.links { left: 6px; }
+  .start-pfeil.rechts { right: 6px; }
+  .start-pfeil.links img, .start-pfeil.rechts img, .start-pfeil.links .pfeil-name, .start-pfeil.rechts .pfeil-name { display: none; }
+  .start-feld { padding-left: 48px; padding-right: 48px; }
+}
+/* Leeres Wandset: Überschrift nicht unter dem Zurück-Knopf */
+.wandset-info:first-child, .detail-kopf + .wandset-info { padding-top: 72px; }

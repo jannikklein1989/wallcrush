@@ -1,16 +1,15 @@
 'use client';
 /**
- * Logo oben links = Menü der Welten (erster Vorschlag, 11.12.2026).
- * Bewusst kein Reiter: Wer über eine Anzeige kommt, sieht erst nur seinen Bereich.
- * Im Menü stehen die Bereiche als kurzes Wort mit Icon, der schöne Name steht im Bereich selbst.
+ * Logo oben links = Menü der Welten (11.12.2026, neu gestaltet 16.12.2026).
+ * Das Logo zeigt die Wortmarke der Welt, in der man gerade ist (wallcrush, livingcrush …).
+ * Im Menü: Übersicht (Startseite mit dem Canvas), alle Welten als Wortmarke auf ihrer Farbe, später geplante Welten blass.
  */
 import Link from 'next/link';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { WeltSlug } from '@/lib/motor/typen';
 import { CLAIM, MARKE, SPAETER, WELTEN } from '@/lib/welten';
-import { Anfang, Aufklappen, WeltDraussen, WeltWand, WeltWohnen } from './Icons';
-
-const ICON: Record<string, (p: { size?: number }) => React.ReactElement> = { wand: WeltWand, wohnen: WeltWohnen, draussen: WeltDraussen };
+import { START_PFAD } from '@/lib/welten/pfade';
+import { Anfang, Aufklappen } from './Icons';
 
 type Props = {
   welt: WeltSlug;
@@ -23,6 +22,7 @@ export default function WeltMenue({ welt, onAnfang }: Props) {
   const halter = useRef<HTMLDivElement>(null);
   const knopf = useRef<HTMLButtonElement>(null);
   const id = useId();
+  const hier = WELTEN.find((w) => w.slug === welt)!;
 
   useEffect(() => {
     if (!offen) return;
@@ -44,43 +44,48 @@ export default function WeltMenue({ welt, onAnfang }: Props) {
         className="kopf-logo glas"
         aria-expanded={offen}
         aria-controls={id}
-        aria-label={`${MARKE}: Bereiche ${offen ? 'schließen' : 'öffnen'}`}
+        aria-label={`${hier.marke.wort} (${MARKE}): Bereiche ${offen ? 'schließen' : 'öffnen'}`}
         onClick={() => setOffen((o) => !o)}
       >
-        <img src="/logo/kombi.svg" alt="" width={1251} height={116} />
+        <img src={hier.marke.logo} alt="" />
         <span className={`kopf-pfeil${offen ? ' offen' : ''}`}><Aufklappen size={16} /></span>
       </button>
       {offen ? (
         <nav id={id} className="welt-menue" aria-label="Bereiche">
           <p className="welt-menue-claim">{CLAIM}</p>
           <ul>
-            {WELTEN.map((w) => {
-              const Icon = ICON[w.slug];
-              const hier = w.slug === welt;
-              return (
-                <li key={w.slug}>
-                  <Link href={w.pfad} aria-current={hier ? 'page' : undefined} style={{ ['--welt-akzent' as string]: w.akzent }} onClick={() => setOffen(false)}>
-                    <span className="welt-icon"><Icon size={22} /></span>
-                    <span className="welt-kurz">{w.kurz}</span>
-                    {hier ? <span className="welt-hier" aria-label="hier bist du" /> : w.status === 'bald' ? <span className="welt-bald">bald</span> : null}
-                  </Link>
-                </li>
-              );
-            })}
-            {SPAETER.map((s) => {
-              const Icon = ICON[s.icon];
-              return (
-                <li key={s.kurz} className="welt-spaeter" aria-disabled="true">
-                  <span className="welt-icon">{Icon ? <Icon size={22} /> : null}</span>
-                  <span className="welt-kurz">{s.kurz}</span>
-                  <span className="welt-bald">später</span>
-                </li>
-              );
-            })}
+            <li>
+              <Link href={START_PFAD} className="welt-zeile uebersicht" onClick={() => setOffen(false)}>
+                <span className="welt-kurz">Übersicht</span>
+                <span className="welt-wann">So funktioniert’s</span>
+              </Link>
+            </li>
+            {WELTEN.map((w) => (
+              <li key={w.slug}>
+                <Link
+                  href={w.pfad}
+                  className="welt-zeile"
+                  aria-current={w.slug === welt ? 'page' : undefined}
+                  style={{ ['--zeile' as string]: w.marke.farbe }}
+                  onClick={() => setOffen(false)}
+                >
+                  <img src={w.marke.logo} alt={w.marke.wort} />
+                  <span className="welt-wann">{w.kurz}</span>
+                </Link>
+              </li>
+            ))}
+            {SPAETER.map((s) => (
+              <li key={s.kurz}>
+                <Link href={s.pfad} className="welt-zeile spaeter" style={{ ['--zeile' as string]: '#102c45' }} onClick={() => setOffen(false)}>
+                  <img src={s.logo} alt={s.name} />
+                  <span className="welt-wann">{s.wann}</span>
+                </Link>
+              </li>
+            ))}
           </ul>
           {onAnfang ? (
             <button type="button" className="welt-menue-zeile" onClick={() => { setOffen(false); onAnfang(); }}>
-              <span className="welt-icon"><Anfang size={20} /></span> Zum Anfang
+              <span className="welt-icon"><Anfang size={20} /></span> Zum Anfang der Wand
             </button>
           ) : null}
           <p className="welt-menue-fuss">

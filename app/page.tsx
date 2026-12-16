@@ -1,7 +1,6 @@
-import WeltSeite from '@/components/WeltSeite';
-import { START_WELT } from '@/lib/welten';
+import Startseite from '@/components/Startseite';
 
-// livingcrush.de ohne Pfad zeigt direkt „An der Wand“.
+// livingcrush.de ohne Pfad: Übersicht als Canvas (16.12.2026). Die Welten liegen unter /wand/ und /wohnen/.
 export default function Start() {
-  return <WeltSeite welt={START_WELT} />;
+  return <Startseite />;
 }

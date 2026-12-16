@@ -1,13 +1,12 @@
 import type { Metadata, Viewport } from 'next';
-import { Bricolage_Grotesque, IBM_Plex_Mono } from 'next/font/google';
+import { Instrument_Serif, Plus_Jakarta_Sans } from 'next/font/google';
 import { SITE_URL } from '@/lib/daten';
 import { CLAIM, MARKE } from '@/lib/welten/marke';
 import './globals.css';
 
-// Hauptschrift (Text, Titel, Buttons) mit optischen Größen
-const sans = Bricolage_Grotesque({ subsets: ['latin'], variable: '--font-sans', display: 'swap', axes: ['opsz', 'wdth'] });
-// Akzent nur für kurze Galerie-Etiketten (Stilwelt, ANZEIGE, Größen, Trust-Zeilen)
-const mono = IBM_Plex_Mono({ subsets: ['latin'], weight: ['400', '500'], variable: '--font-mono', display: 'swap' });
+// Livingcrush-Look (designsystem/LIVINGCRUSH-LOOK.md, 15.12.2026): Plus Jakarta Sans für alles, Instrument Serif Italic als Akzentwort
+const sans = Plus_Jakarta_Sans({ subsets: ['latin'], weight: ['500', '600', '700', '800'], variable: '--font-sans', display: 'swap' });
+const serif = Instrument_Serif({ subsets: ['latin'], weight: '400', style: ['italic', 'normal'], variable: '--font-serif', display: 'swap' });
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -27,15 +26,12 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
-  themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#e9e5de' },
-    { media: '(prefers-color-scheme: dark)', color: '#1c1b19' },
-  ],
+  themeColor: '#003427',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="de" className={`${sans.variable} ${mono.variable}`} suppressHydrationWarning>
+    <html lang="de" className={`${sans.variable} ${serif.variable}`} suppressHydrationWarning>
       <head>
       </head>
       <body>{children}</body>
